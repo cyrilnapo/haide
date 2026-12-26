@@ -224,3 +224,7 @@ dialog::backdrop{background:rgba(30,4,10,.62)}
 .inst b{display:block;font-size:18px}
 .inst .btn{width:auto;min-width:0;padding-inline:20px;margin:0}
 .inst .txt{margin:0}
+.op.lv{text-align:left}.op.lv span{display:grid;gap:2px;font-size:16px;line-height:1.35}.op.lv b{font-size:19px}.op.lv small{font-size:14px;color:var(--soft)}
+.ses>footer .txt,.end>.txt{justify-self:center}
+.qn{font-weight:600;white-space:nowrap;padding-right:4px}
+.end h2{font-size:30px;margin-top:10px}.end .can{font-size:17px}

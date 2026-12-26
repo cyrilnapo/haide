@@ -118,7 +118,7 @@ const cloud = {
       if (s.metadata?.fromCache) return;
       const d = s.exists ? s.data() : null; let r = null; try { r = d?.json && JSON.parse(d.json); } catch { }
       this.last = r ? pack(r) : ''; this.ready = true; this.state = 'sync';
-      if (r) { const b = pack(S); S = merge(S, r); if (pack(S) !== b) { LS.set('haide.s', S); if (S.set.g && $('[data-a=begin]', dlg)) dlg.close(); if (!ses) route(); } }
+      if (r) { const b = pack(S); S = merge(S, r); if (pack(S) !== b) { LS.set('haide.s', S); if (S.set.g && ORDER.some(done) && $('[data-first]', dlg)) dlg.close(); if (!ses) route(); } }
       this.push();
     }, () => { this.state = 'local'; });
   },
@@ -139,7 +139,10 @@ const hardKs = () => Object.keys(S.w).filter(k => I[k] && S.w[k][3] > 0 && S.w[k
 const dayTot = d => Object.values(S.d[d] || {}).reduce((a, v) => a.map((x, i) => x + (v[i] || 0)), [0, 0, 0, 0]);
 const log = (xp, ok, ko, n) => { const o = S.d[day()] ??= {}, v = o[DEV] ??= [0, 0, 0, 0];[xp, ok, ko, n].forEach((x, i) => v[i] += x); };
 const streak = () => { let d = day(), n = 0; if (!dayTot(d)[3]) d--; while (dayTot(d)[3]) { n++; d--; } return n; };
-const nextL = () => ORDER.find(l => !S.l[l.id]) || null;
+const skipped = u => Array.isArray(S.set.sk) && S.set.sk.includes(u.id);   // unités validées par le niveau choisi ou le test
+const done = l => !!S.l[l.id] || skipped(l.u);
+const guess = w => w[0] === 2 && !w[2] && !w[3];                             // mot supposé connu, jamais vérifié
+const nextL = () => ORDER.find(l => !done(l)) || null;
 
 function grade(k, ok) {
   if (!I[k]) return; const t = day(), w = S.w[k], T = ses.touch, now = Date.now();
@@ -236,7 +239,7 @@ const okSave = r => r && r.v === 1 && typeof r.ep === 'number' && r.set && typeo
 async function restore(file) {
   let r = null; try { r = JSON.parse(await file.text()); } catch { }
   if (!okSave(r)) return toast('Ce fichier n’est pas une sauvegarde de Haïdé.');
-  r.ep = S.ep; const g = ['m', 'f'].includes(r.set.g) ? r.set.g : S.set.g; S = merge(S, { ...r, set: S.set, st: 0 }); S.set.g ??= g; save(); if (dlg.open) dlg.close(); route(); toast('Progression récupérée.');
+  r.ep = S.ep; const g = ['m', 'f'].includes(r.set.g) ? r.set.g : S.set.g; S = merge(S, { ...r, set: S.set, st: 0 }); if (!S.set.sk?.length && Array.isArray(r.set.sk)) { S.set.sk = r.set.sk.filter(id => UN[id]); if (LV[r.set.lv]) S.set.lv = r.set.lv; S.st = Date.now(); } S.set.g ??= g; save(); if (dlg.open) dlg.close(); route(); toast('Progression récupérée.');
 }
 
 const sndB = (s, big) => `<button class="snd" data-a="say" data-s="${esc(s)}" aria-label="Écouter">${ic('snd')}</button>` + (big ? `<button class="snd" data-a="say" data-slow="1" data-s="${esc(s)}" aria-label="Écouter lentement">lent</button>` : '');
@@ -295,9 +298,9 @@ const nb = h => h.replace(/ ([?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').
 const plur = (n, s, p) => `${n} ${n > 1 ? (p || s + 's') : s}`;
 const inDays = n => n <= 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours`;
 function wrow(k, o = {}) {
-  const it = I[k], w = S.w[k], s = lvl(k);
+  const it = I[k], w = o.plain ? null : S.w[k], s = o.plain ? 0 : lvl(k);
   if (it.let) return `<div class="wr">${sndB(it.ex)}<div>${bgSpan(it.b)}<span class="fr">${esc(it.f)}, ${esc(it.n)}</span></div><span class="st s${s}">${['', 'en cours', 'acquis'][s]}</span></div>`;
-  return `<div class="wr">${sndB(it.b)}<div>${bgSpan(it.b)}${phLine(it.b)}<span class="fr">${esc(fr(it))}</span>${it.n ? `<span class="nt">${esc(it.n)}</span>` : ''}</div><span class="st s${s}">${o.due && w ? inDays(w[1] - day()) : o.err && w ? plur(w[3], 'erreur') : ['', 'en cours', 'acquis'][s]}</span></div>`;
+  return `<div class="wr">${sndB(it.b)}<div>${bgSpan(it.b)}${phLine(it.b)}<span class="fr">${esc(fr(it))}</span>${it.n ? `<span class="nt">${esc(it.n)}</span>` : ''}</div><span class="st s${s}">${o.due && w ? inDays(w[1] - day()) : o.err && w ? plur(w[3], 'erreur') : w && guess(w) ? 'à vérifier' : ['', 'en cours', 'acquis'][s]}</span></div>`;
 }
 const wlist = (ks, o) => `<div class="ws">${ks.map(k => wrow(k, o)).join('')}</div>`;
 
@@ -311,15 +314,15 @@ const PAGES = {
       ${n ? `<button class="btn w" data-a="start" data-l="${n.id}">${Object.keys(S.l).length ? 'Continuer' : 'Commencer'}</button>` : `<button class="btn w" data-a="go" data-t="reviser">Réviser</button>`}
       </div></section>
       <div class="in"><div class="goal"><span>${t[0] >= g ? 'Objectif du jour atteint' : 'Objectif du jour'}</span><span>${t[0]} / ${g} points</span><div class="track"><i style="width:${Math.min(100, t[0] / g * 100)}%"></i></div></div>
-      ${due ? `<button class="txt" data-a="go" data-t="reviser">${plur(due, 'mot')} à revoir aujourd’hui</button>` : ''}</div>
+      ${due ? `<button class="txt" data-a="go" data-t="reviser">${plur(due, 'mot')} à revoir aujourd’hui</button>` : ''}${S.set.sk ? '' : '<button class="txt" data-a="levels">Tu as déjà des bases ? Trouve ton niveau</button>'}</div>
       ${WEB && !ME.app && !LS.get('haide.noinst') ? `<div class="in"><div class="inst"><span><b>Garde-la sous la main</b>Installe Haïdé sur ton écran d’accueil, elle s’ouvre comme une vraie appli.</span><button class="btn" data-a="install">Installer</button><button class="txt" data-a="noinst">Plus tard</button></div></div>` : ''}
       ${UNITS.map((u, ui) => {
-        const done = u.ls.filter(l => S.l[l.id]).length, cur = n?.u === u;
+        const cur = n?.u === u;
         return `<section class="unit${cur ? ' cur' : ''}" id="u-${u.id}"><header><div class="in">${motif(ui)}<span lang="bg">${esc(B(u.bg))}</span><h2>${esc(u.t)}</h2>
           <div class="lk"><button data-a="tip" data-u="${u.id}">${ic('bulb')}Le truc à savoir</button><button data-a="words" data-u="${u.id}">${ic('list')}Mots</button></div></div></header>
           <div class="in path"><svg class="cord" aria-hidden="true"></svg>${u.ls.map((l, i) => {
-          const d = S.l[l.id], now = n === l;
-          return `<button class="node${d ? ' done' : now ? ' now' : ''}" data-a="lesson" data-l="${l.id}"><span class="o">${d ? ic('ok') : l.dlg ? ic('expr') : i + 1}</span><span><b>${esc(l.t)}</b><small>${d ? `Fait, ${d[1]} % de justes` : l.dlg ? 'Mise en situation' : plur(l.ks.length + l.lk.length, l.lk.length ? 'signe' : 'mot')}</small></span></button>`;
+          const d = done(l), p = S.l[l.id], now = n === l;
+          return `<button class="node${d ? ' done' : now ? ' now' : ''}" data-a="lesson" data-l="${l.id}"><span class="o">${d ? ic('ok') : l.dlg ? ic('expr') : i + 1}</span><span><b>${esc(l.t)}</b><small>${p?.[0] ? `Fait, ${p[1]} % de justes` : d ? 'Validé par ton niveau' : l.dlg ? 'Mise en situation' : plur(l.ks.length + l.lk.length, l.lk.length ? 'signe' : 'mot')}</small></span></button>`;
         }).join('')}</div></section>`;
       }).join('')}`;
   },
@@ -354,10 +357,10 @@ const PAGES = {
     const T = day(), dow = (new Date().getDay() + 6) % 7, st = T - dow - 28, f = PAGES.wf || 'vus', q = norm(PAGES.wq || '');
     const L = VOC.filter(i => (q ? norm(i.b).includes(q) || norm(i.f).includes(q) || plain(latin(i.b)).includes(plain(q)) : f === 'vus' ? S.w[i.k] : f === 'acquis' ? lvl(i.k) === 2 : f === 'neufs' ? !S.w[i.k] : true));
     return `<div class="in pg"><h1>Ta broderie</h1><p class="lede">Un motif par unité. Chaque étape terminée en brode un morceau.</p>
-      <div class="cloth">${UNITS.map((u, i) => motif(i, Math.floor(u.ls.filter(l => S.l[l.id]).length / u.ls.length * 4))).join('')}</div>
+      <div class="cloth">${UNITS.map((u, i) => motif(i, Math.floor(u.ls.filter(done).length / u.ls.length * 4))).join('')}</div>
       <div class="nums"><div><b>${streak()}</b>${streak() > 1 ? 'jours de suite' : 'jour de suite'}</div><div><b>${seen}</b>mots vus</div><div><b>${ok}</b>acquis</div><div><b>${tot[0] + tot[1] ? Math.round(tot[0] / (tot[0] + tot[1]) * 100) + '%' : '–'}</b>de justes</div></div>
       <h2>Tes cinq dernières semaines</h2><div class="cal">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span class="mut" style="text-align:center">${x}</span>`).join('')}${Array.from({ length: 35 }, (_, i) => { const d = st + i, t = dayTot(d); return `<i class="${d > T ? 'f' : t[0] >= S.set.goal ? 'a2' : t[0] ? 'a1' : ''}${d === T ? ' t' : ''}">${d > T ? '' : new Date(d * 864e5).getUTCDate()}</i>`; }).join('')}</div>
-      <h2>Ce que tu sais faire</h2><ul class="can">${UNITS.map(u => { const y = u.ls.every(l => S.l[l.id]); return `<li class="${y ? '' : 'no'}">${ic(y ? 'ok' : 'dot')}<span>${esc(u.can[0].toUpperCase() + u.can.slice(1))}</span></li>`; }).join('')}</ul>
+      <h2>Ce que tu sais faire</h2><ul class="can">${UNITS.map(u => { const y = u.ls.every(done); return `<li class="${y ? '' : 'no'}">${ic(y ? 'ok' : 'dot')}<span>${esc(u.can[0].toUpperCase() + u.can.slice(1))}</span></li>`; }).join('')}</ul>
       <h2>Tous les mots</h2><input class="field" id="wq" type="search" placeholder="Chercher en français ou en bulgare" value="${esc(PAGES.wq || '')}" aria-label="Chercher un mot">
       <div class="scroll">${[['vus', 'Déjà vus'], ['acquis', 'Acquis'], ['neufs', 'Pas encore vus'], ['tous', 'Tous']].map(([k, t]) => `<button class="chip" data-a="wf" data-f="${k}" aria-pressed="${k === f && !q}">${t}</button>`).join('')}</div>
       <div id="wl">${wl(L)}</div></div>`;
@@ -377,7 +380,7 @@ function route() {
   cordRO.disconnect(); v.innerHTML = nb(th ? themePage(th) : PAGES[id]()); const d = dueKs().length;
   $('#nav').innerHTML = TABS.map(([k, t, i]) => `<button data-a="go" data-t="${k}" ${k === id ? 'aria-current="page"' : ''}>${ic(i)}${t}${k === 'reviser' && d ? `<span class="badge">${d > 99 ? '99+' : d}</span>` : ''}</button>`).join('');
   $$('.path').forEach(p => cordRO.observe(p));
-  if (key !== tab && id === 'parcours' && Object.keys(S.l).length) { const n = $('.node.now'); if (n && n.offsetTop) { tab = key; scrollTo(0, 0); return; } }
+  if (key !== tab && id === 'parcours' && ORDER.some(done)) { const n = $('.node.now'); if (n && n.offsetTop) { tab = key; scrollTo(0, 0); return; } }
   tab = key; scrollTo(0, y);
 }
 const go = t => { if (location.hash.slice(1) === t) { tab = ''; route(); } else location.hash = t; };
@@ -394,7 +397,8 @@ function settings(first) {
   sheet(first ? 'Avant de commencer' : 'Réglages', `
     <div class="set"><b>En parlant de toi, tu accordes au…</b>${seg('g', [['m', 'masculin'], ['f', 'féminin']])}<span class="mut">Le bulgare change beaucoup de mots : ${esc(acc("гла'ден"))} / ${esc(acc("гла'дна"))} (« affamé / affamée »).</span></div>
     <div class="set"><b>Objectif par jour</b>${seg('goal', [[20, '5 min'], [40, '10 min'], [80, '20 min']])}</div>
-    ${first ? `<button class="btn" data-a="begin" data-l="abc.0" ${s.g ? '' : 'disabled'}>Je pars de zéro</button><button class="btn l" data-a="begin" data-l="salut.0" ${s.g ? '' : 'disabled'}>Je lis déjà le cyrillique</button>` : `
+    ${first ? `<button class="btn" data-a="levels" data-first="1" ${s.g ? '' : 'disabled'}>Continuer</button>` : `
+    <div class="set"><b>Ton niveau${s.lv >= 0 && LV[s.lv] ? ` : ${LV[s.lv].t.toLowerCase()}` : ''}</b><button class="btn l" data-a="levels">Changer de niveau ou passer le test</button></div>
     <div class="set"><b>Prononciation écrite à la française</b>${seg('tr', [[true, 'affichée'], [false, 'masquée']])}<span class="mut">Masque-la dès que tu lis bien le cyrillique, tu progresseras plus vite.</span></div>
     <div class="set"><b>Vitesse de la voix</b>${seg('slow', [[.7, 'lente'], [.9, 'posée'], [1.05, 'réelle']])}<button class="btn l" data-a="say" data-s="До'бър ден! Мо'же ли едно' кафе'?">${ic('snd')}Tester la voix</button></div>
     ${WEB ? `<div class="set"><b>Sans réseau</b>${offline.n >= packs().length ? '<span class="mut">Tous les sons sont sur cet appareil. L’appli marche en avion, en montagne, partout.</span>' : `<button class="btn l" data-a="getall">Télécharger tous les sons (9 Mo)</button><span class="mut">À faire avant de partir : l’appli parlera même sans connexion.</span>`}</div>
@@ -459,6 +463,81 @@ const N1 = "ну'ла,едно',две,три,че'тири,пет,шест,се
 function numBg(n) { if (n < 20) return N1[n]; const p = []; if (n >= 100) p.push(N100[Math.floor(n / 100)]); n %= 100; if (n && n < 20) p.push(N1[n]); else if (n) { p.push(N10[Math.floor(n / 10)]); if (n % 10) p.push(N1[n % 10]); } return p.length > 1 ? p.slice(0, -1).join(' ') + ' и ' + p.at(-1) : p[0]; }
 function numQ() { const n = [() => 1 + rnd(20), () => 11 + rnd(89), () => 20 + rnd(80), () => 100 + rnd(300)][rnd(4)](), o = new Set([n]); for (const c of shuf([n + 1, n - 1, n + 10, n - 10, n + 5, (n % 10) * 10 + Math.floor(n / 10) % 10, n > 10 && n < 20 ? (n - 10) * 10 : n % 10 === 0 && n < 100 ? n / 10 + 10 : n + 2])) if (c > 0 && c < 999 && o.size < 4) o.add(c); while (o.size < 4) o.add(n + 3 + rnd(20)); const l = shuf([...o]); return { k: 'num', n, o: l, a: l.indexOf(n) }; }
 
+/* ============ niveau : choisi d'après une description, ou mesuré par un test ============ */
+/* n = nombre d'unités déjà sues, dans l'ordre du parcours */
+const LV = [
+  { n: 0, t: 'Zéro', y: 'Tu pars de zéro', d: 'Je ne connais rien, ni l’alphabet ni les mots.' },
+  { n: 1, t: 'Je déchiffre', y: 'Tu déchiffres', d: 'Je lis le cyrillique, même lentement, mais je ne parle pas.' },
+  { n: 4, t: 'Premiers mots', y: 'Tu as les premiers mots', d: 'Je salue, je me présente, je commande un café. Après, je suis vite {perdu/perdue}.' },
+  { n: 8, t: 'Je me débrouille', y: 'Tu te débrouilles', d: 'Je demande un prix, mon chemin ou un rendez-vous, si on me parle lentement.' },
+  { n: 11, t: 'Je discute', y: 'Tu discutes', d: 'Je parle de ma famille, de mon travail et de mes goûts, surtout au présent.' },
+  { n: 14, t: 'Je raconte', y: 'Tu racontes', d: 'Je parle au passé et au futur, je règle un problème. Il me manque le naturel.' }
+];
+function levels(first) {
+  sheet('Ton niveau de bulgare', `<button class="btn" data-a="test"${first ? ' data-first="1"' : ''}>Fais-moi passer un test</button>
+    <p class="mut">Il commence facile, monte peu à peu et s’arrête quand ça devient trop dur : 4 questions si tu débutes, une cinquantaine si tu parles déjà.</p>
+    <h3 style="font-size:24px">Ou choisis toi-même</h3>
+    <div class="opts">${LV.map((v, i) => `<button class="op lv${S.set.lv === i ? ' sel' : ''}" data-a="level" data-n="${i}"${first ? ' data-first="1"' : ''}><span><b>${v.t}</b>${esc(gx(v.d, S.set.g))}<small>Tu commences à « ${esc(UNITS[v.n].t)} »</small></span></button>`).join('')}</div>
+    <p class="mut">Tu pourras changer quand tu veux dans les réglages. ${first ? '' : 'Ce que tu as déjà fait est gardé. '}Les mots que tu es censé${S.set.g === 'f' ? 'e' : ''} connaître reviendront peu à peu dans Réviser, pour vérifier.</p>`);
+}
+/* règle le parcours : sk = unités sues, t = séance de test éventuelle */
+function place(sk, lv, t) {
+  const T = day(), now = Date.now(), W = S.w, has = new Set(sk);
+  for (const k in W) if (guess(W[k])) delete W[k];
+  for (const id in S.l) if (!S.l[id][0]) delete S.l[id];
+  t?.R.forEach((ok, i) => {                                                  // une erreur dans une unité sue part en révision ; ailleurs, la leçon l'enseignera
+    const q = t.q[i], k = q.id, w = W[k]; if (!k || I[k].let || !has.has(q.u)) return;
+    if (!ok) W[k] = [1, T + 1, w?.[2] || 0, (w?.[3] || 0) + 1, now]; else if (!w) W[k] = [3, T + 7 + rnd(5), 1, 0, now];
+  });
+  const ks = [...new Set(UNITS.filter(u => has.has(u.id)).reverse().flatMap(u => u.ls.filter(l => !l.dlg).flatMap(l => l.ks)))].filter(k => !W[k]), n = Math.max(6, Math.ceil(ks.length / 40));
+  ks.forEach((k, i) => { W[k] = [2, T + 1 + Math.floor(i / n), 0, 0, now]; });
+  S.set.sk = [...sk]; S.set.lv = lv; S.st = now; save();
+}
+/* mots trop proches du français pour prouver quoi que ce soit (« ресторант ») */
+const obvious = it => fr(it).split(/[,/(]/).some(f => sim(plain(latin(gx(it.b, 'm'))), plain(norm(f))) >= .6);
+/* cinq questions au plus par unité : trois bonnes et elle est validée. Deux erreurs d'entrée, ou trois en tout, et elle ne l'est pas. */
+function testQ(id, oral, used) {
+  const u = UN[id], L = u.ls.filter(l => !l.dlg), ks = L.flatMap(l => l.ks); let q;
+  if (id === 'abc') { const w = shuf(L.slice(1).flatMap(l => l.ks).filter(k => k.length > 4)), rd = k => { const o = shuf([k, ...ks.filter(x => x !== k).sort((x, y) => sim(y, k) - sim(x, k)).slice(0, 3)]); return { k: 'read', id: k, o, a: o.indexOf(k) }; }, c = shuf([...'ЖЩЪЦЧЮЯШРНВСХУ']).map(x => LK[x]); q = [rd(w[0]), mk('leta', c[0], L.flatMap(l => l.lk)), rd(w[1]), mk('leta', c[1], L.flatMap(l => l.lk)), rd(w[2])]; }
+  else {
+    const free = shuf(ks.filter(k => !used.includes(k) && !/…/.test(I[k].b) && !obvious(I[k])));
+    const take = f => { const i = Math.max(0, f ? free.findIndex(f) : 0); return free.splice(i, 1)[0]; }, rec = () => ask('ear', take(), ks);
+    const ex = shuf(L.flatMap(l => l.ex.map((e, i) => [l.id, i, e]))).filter(x => x[2][2].split('|').length > 2).sort((a, b) => (a[2][0] === 's') - (b[2][0] === 's')), h = () => { const [l, i] = ex.shift(); return hand(l, i); };
+    const prod = () => { const k = take(k => nw(I[k]) > 2 && nw(I[k]) < 7); return ask(nw(I[k]) > 2 ? 'tiles' : 'frbg', k, ks); };
+    q = oral ? [rec(), ask('bgfr', take(), ks), rec(), ask('bgfr', take(), ks), rec()] : id === 'prix' ? [numQ(), h(), rec(), numQ(), ask('frbg', take(), ks)] : [rec(), prod(), h(), ask('frbg', take(), ks), rec()];
+  }
+  return q.map(x => ({ ...x, u: id }));
+}
+function testAns(ok) {
+  const s = ses, u = s.q[s.i].u, k = s.q[s.i].id; s.R[s.i++] = !!ok; if (k) s.used.push(k);
+  const r = s.R.filter((_, i) => s.q[i].u === u), good = r.filter(Boolean).length, bad = r.length - good;
+  if (good === 3 || bad === 3 || bad === 2 && !good) {
+    s.un[u] = good === 3 ? 1 : 0; s.q.length = s.i;
+    const i = UNITS.findIndex(x => x.id === u), miss = UNITS.slice(0, i + 1).filter(x => !s.un[x.id]).length, nx = UNITS[i + 1];
+    if (nx && (s.un[u] || miss < 4 && !(i && !s.un[UNITS[i - 1].id]))) { s.q.push(...testQ(nx.id, s.un.abc === 0, s.used)); warm(nx.ls.flatMap(l => l.ks)); }
+  }
+  hush(); draw();
+}
+/* le plus haut niveau dont presque toutes les unités sont validées ; l'alphabet se rattrape à part */
+const levelOf = un => LV.reduce((best, v, i) => i && UNITS.slice(0, v.n).filter(u => !un[u.id] && (i === 1 || u.id !== 'abc')).length <= Math.floor(v.n / 5) ? i : best, 0);
+function testRow(q) {
+  if (q.k === 'num') { const b = numBg(q.n) + " е'вро"; return `<div class="wr">${sndB(b)}<div>${bgSpan(b)}${phLine(b)}<span class="fr">${q.n} €</span></div></div>`; }
+  if (q.k !== 'hand') return wrow(q.id, { plain: 1 });
+  const e = exOf(q), o = e[2].split('|')[0], b = e[0] === 'c' ? e[1].replace('_', o) : cyr(o) ? o : '';
+  return `<div class="wr">${b ? sndB(b) : '<span></span>'}<div>${b ? bgSpan(b) + phLine(b) : `<b>${esc(o)}</b>`}<span class="fr">${e[0] === 'c' ? esc(e[3]) : mixed2(e[1])}</span></div></div>`;
+}
+function testEnd() {
+  const s = ses, un = s.un, lv = levelOf(un), ok = s.R.filter(Boolean).length, start = UNITS.find(u => !un[u.id]), last = UNITS.findLastIndex(u => un[u.id]), gaps = UNITS.filter((u, i) => un[u.id] === 0 && i < last), wrong = s.q.filter((_, i) => s.R[i] === false);
+  LS.set('haide.ses', { ...s, at: Date.now() });
+  $('#over').innerHTML = nb(`<div class="end">${motif(lv * 2 + 1, Math.max(1, Math.ceil((last + 1) / UNITS.length * 4)))}<h1>${start ? LV[lv].y : 'Tu sais déjà tout ça'}</h1>
+    <p style="text-align:center">${plur(ok, 'bonne réponse', 'bonnes réponses')} sur ${s.R.length}. ${!start ? 'Le parcours n’a plus grand-chose à t’apprendre. Passe aux thèmes, aux expressions et aux révisions.' : gaps.length ? `Il te reste ${gaps.length > 1 ? 'des trous' : 'un trou'} : ${gaps.map(u => `« ${esc(u.t)} »`).join(', ')}. On commence par là.` : `Ton parcours commence à « ${esc(start.t)} ».`}</p>
+    ${start ? `<button class="btn" data-a="placed" data-go="1">Commencer « ${esc(start.t)} »</button><button class="btn l" data-a="placed">Garder ce niveau et voir l’appli</button>` : '<button class="btn" data-a="placed">Garder ce niveau</button>'}
+    <button class="txt" data-a="levels">Choisir un autre niveau</button>${ORDER.some(done) ? '<button class="txt" data-a="leave">Ne rien changer à ma progression</button>' : ''}
+    <h2>Unité par unité</h2><ul class="can">${UNITS.map(u => { const r = un[u.id]; return `<li class="${r ? '' : 'no'}">${ic(r ? 'ok' : 'dot')}<span>${esc(u.t)}<span class="mut"> : ${r ? 'validée' : r === 0 ? 'à travailler' : 'à découvrir'}</span></span></li>`; }).join('')}</ul>
+    ${wrong.length ? `<h2>Les réponses qu’il fallait</h2><div class="ws">${wrong.map(testRow).join('')}</div>` : ''}</div>`);
+  $('#over').scrollTop = 0; s.over = 1;
+}
+
 /* ============ session ============ */
 function begin(s) {
   if (!s.q.length) { toast('Rien à travailler ici pour l’instant.'); return; }
@@ -470,6 +549,7 @@ const starters = {
   theme: (id, m) => { const t = THEMES.find(x => x.id === id); begin({ kind: 'theme', id, m, title: t.t, ks: t.ks, q: themeQ(t, m) }); },
   review: ks => begin({ kind: 'review', title: 'Révision', ks, q: shuf(ks).map(k => byBox(k, ks)) }),
   xquiz: () => { const ks = shuf(XP.map(x => x.k)).slice(0, 10); begin({ kind: 'xquiz', title: 'Expressions', ks, q: ks.map((k, i) => ask(i % 3 === 2 ? 'frbg' : 'bgfr', k, XP.map(x => x.k))) }); },
+  test: () => begin({ kind: 'test', title: 'Test de niveau', ks: UN.abc.ls.flatMap(l => l.ks), R: [], un: {}, used: [], q: testQ('abc', false, []) }),
   drill: () => begin({ kind: 'drill', title: 'Prix à l’oreille', ks: THEMES.find(t => t.id === 'nombres').ks, q: Array.from({ length: 12 }, numQ) })
 };
 const optBtn = (h, i, extra = '') => `<button class="op" data-a="pick" data-i="${i}" ${extra}>${h}</button>`;
@@ -499,21 +579,22 @@ const Q = { // chaque type : titre, corps, bonne réponse (texte bulgare), tradu
 };
 const mixed2 = s => esc(s).replace(/«\s([^»]*[а-я][^»]*)\s»/gi, (_, x) => `« <span class="bg" lang="bg">${acc(x.replace(/&#39;/g, "'"))}</span> »`);
 function draw() {
-  const o = $('#over'), q = ses.q[ses.i]; if (!q) return finish();
+  const o = $('#over'), q = ses.q[ses.i], T = ses.kind === 'test'; if (!q) return finish();
   LS.set('haide.ses', { ...ses, at: Date.now() }); cur = { sel: null, done: false, line: [], pk: null, bad: 0 };
-  const x = Q[q.k](q); cur.x = x; o.hidden = false; $('#view').inert = $('#nav').inert = true;
-  o.innerHTML = `<div class="ses"><header><button data-a="quit" aria-label="Quitter">${ic('x')}</button><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(ses.i / ses.q.length * 100)}"><i style="width:${ses.i / ses.q.length * 100}%"></i></div><button data-a="swords">${ic('list')}Mots</button></header><section class="qz"><h2>${nb(esc(x.t))}</h2>${nb(x.b)}</section><footer id="ft">${foot()}</footer></div>`;
+  const x = Q[q.k](q), pc = T ? UNITS.findIndex(u => u.id === q.u) / UNITS.length * 100 : ses.i / ses.q.length * 100; cur.x = x; o.hidden = false; $('#view').inert = $('#nav').inert = true;
+  o.innerHTML = `<div class="ses"><header><button data-a="quit" aria-label="Quitter">${ic('x')}</button><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pc)}"><i style="width:${pc}%"></i></div>${T ? `<span class="qn">Question ${ses.i + 1}</span>` : `<button data-a="swords">${ic('list')}Mots</button>`}</header><section class="qz"><h2>${nb(esc(x.t))}</h2>${nb(x.b)}</section><footer id="ft">${foot()}</footer></div>`;
   o.scrollTop = 0; if (q.k === 'turn') $('.opts', o).scrollIntoView({ block: 'end' });
   const au = $('.big .snd,.earb .snd', o); if (x.auto && au && hear()) say(au.dataset.s, 0, au); else if (x.say && hear()) say(x.say);
   if (q.k === 'type' && !matchMedia('(pointer:coarse)').matches) $('#typ').focus();
 }
-const foot = () => { const x = cur.x; return x.info ? `<button class="btn" data-a="next">${x.info}</button>` : x.none ? '' : `<button class="btn" id="chk" data-a="check" ${x.cta ? '' : 'disabled'}>${x.cta || 'Vérifier'}</button>`; };
+const foot = () => { const x = cur.x; return ses.kind === 'test' ? '<button class="btn" id="chk" data-a="check" disabled>Valider</button><button class="txt" data-a="dunno">Je ne sais pas</button>' : x.info ? `<button class="btn" data-a="next">${x.info}</button>` : x.none ? '' : `<button class="btn" id="chk" data-a="check" ${x.cta ? '' : 'disabled'}>${x.cta || 'Vérifier'}</button>`; };
 const enable = b => { const c = $('#chk'); if (c) c.disabled = !b; };
 
 /* mots liés à une réponse écrite à la main : les plus longs du cours contenus dedans */
 const linked = t => { const n = ' ' + norm(gx(t, 'm')) + ' '; return VOC.filter(i => n.includes(' ' + i.k + ' ') && i.k.length > 2).sort((a, b) => b.k.length - a.k.length).slice(0, 1).map(i => i.k); };
 
 function answer(ok, sol, tr, why, ks, close) {
+  if (ses.kind === 'test') return testAns(ok);
   const q = ses.q[ses.i]; cur.done = true;
   ks.forEach(k => grade(k, ok));
   if (!q.re) { ok ? ses.ok++ : ses.ko++; log(ok ? 1 : 0, ok ? 1 : 0, ok ? 0 : 1, 0); }
@@ -545,9 +626,10 @@ function check() {
   answer(ok, it.b, it.f, x ? 'Mot à mot : ' + x.lit : it.n, [q.id]);
 }
 function finish() {
+  if (ses.kind === 'test') return testEnd();
   const s = ses, l = s.kind === 'lesson' && LES[s.id], tot = s.ok + s.ko, pc = tot ? Math.round(s.ok / tot * 100) : 100, was = streak();
   log(10, 0, 0, 1); if (l) { const o = S.l[l.id] || [0, 0, 0]; S.l[l.id] = [o[0] + 1, Math.max(o[1], pc), Date.now()]; }
-  save(); LS.set('haide.ses', null); const ui = l ? UNITS.indexOf(l.u) : rnd(15), dn = l ? l.u.ls.filter(x => S.l[x.id]).length : 0, all = l && dn === l.u.ls.length, n = nextL(), sk = streak();
+  save(); LS.set('haide.ses', null); const ui = l ? UNITS.indexOf(l.u) : rnd(15), dn = l ? l.u.ls.filter(done).length : 0, all = l && dn === l.u.ls.length, n = nextL(), sk = streak();
   $('#over').innerHTML = `<div class="end">${motif(ui, l ? Math.floor(dn / l.u.ls.length * 4) : 4)}<h1>${all ? 'Unité brodée' : pc === 100 ? 'Sans faute' : 'C’est fait'}</h1>
     <p style="text-align:center">${all ? `Tu sais maintenant ${esc(l.u.can)}.` : sk > was ? `${plur(sk, 'jour')} de suite. À demain ?` : 'Chaque passage ancre un peu plus les mots.'}</p>
     <div class="nums"><div><b>+${s.ok + 10}</b>points</div><div><b>${pc}%</b>de justes</div><div><b>${s.miss.length}</b>à revoir demain</div></div>
@@ -577,9 +659,11 @@ const A = {
   install, backup, async share() { const d = { title: 'Haïdé', text: 'Haïdé, pour apprendre à parler bulgare', url: location.origin + location.pathname }; if (navigator.share) { try { await navigator.share(d); } catch { } } else { try { await navigator.clipboard.writeText(d.url); toast('Lien copié.'); } catch { toast(d.url); } } }, getall: () => getAll(), noinst() { LS.set('haide.noinst', 1); route(); },
   restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.txt,text/plain,application/json'; i.onchange = () => i.files[0] && restore(i.files[0]); i.click(); },
   go: d => go(d.t), say: (d, b) => say(d.s, !!d.slow, b.classList.contains('snd') ? b : null), settings: () => settings(), shut: () => dlg.close(),
-  opt(d) { setOpt({ [d.k]: JSON.parse(d.v) }); settings(!Object.keys(S.l).length && !!$('[data-a=begin]')); if (d.k !== 'g' || !$('[data-a=begin]')) route(); },
-  begin: d => { if (d.l !== 'abc.0') for (const l of UN.abc.ls) S.l[l.id] ??= [0, 100, Date.now()]; save(); route(); starters.lesson(d.l); },
-  reset(d, b) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tout effacer, sûr ? Touche encore pour confirmer'; return; } const e = S.ep + 1, s = S.set; S = fresh(); S.ep = e; S.set = s; S.st = Date.now(); save(); dlg.close(); go('parcours'); toast('C’est reparti de zéro.'); },
+  opt(d) { setOpt({ [d.k]: JSON.parse(d.v) }); const f = !!$('[data-first]', dlg); settings(f); if (d.k !== 'g' || !f) route(); },
+levels: d => levels(!!d.first), test: () => starters.test(), level: d => { const v = LV[+d.n], f = !!d.first; if (ses) leave(); place(UNITS.slice(0, v.n).map(u => u.id), +d.n); dlg.close(); route(); if (f) starters.lesson(nextL().id); else { go('parcours'); toast(`Niveau réglé. Prochaine étape : ${nextL().t}.`); } },
+  dunno: () => testAns(false), teststop() { dlg.close(); ses.q.length = ses.i; draw(); },
+  placed(d) { const u = ses.un, sk = UNITS.filter(x => u[x.id]).map(x => x.id); place(sk, levelOf(u), ses); log(10, 0, 0, 1); save(); leave(); const n = nextL(); if (d.go && n) starters.lesson(n.id); else go(n ? 'parcours' : 'themes'); },
+  reset(d, b) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tout effacer, sûr ? Touche encore pour confirmer'; return; } const e = S.ep + 1, { sk, lv, ...s } = S.set; S = fresh(); S.ep = e; S.set = s; S.st = Date.now(); save(); dlg.close(); go('parcours'); levels(true); toast('C’est reparti de zéro.'); },
   start: d => starters.lesson(d.l),
   lesson(d) { const l = LES[d.l], n = nextL(), sk = n && ORDER.indexOf(l) > ORDER.indexOf(n); sheet(esc(l.t), `<p>${l.dlg ? `Un vrai dialogue avec les phrases de l’unité « ${esc(l.u.t)} ». À toi de répondre.` : `${esc(l.u.t)}, étape ${l.i + 1}.`}${sk ? ' Tu sautes des étapes : c’est permis, les mots nouveaux te seront montrés.' : ''}</p><button class="btn" data-a="start" data-l="${l.id}">${S.l[l.id] ? 'Refaire, un cran plus dur' : 'Commencer'}</button><h3 style="font-size:24px">Les mots</h3>${wlist([...l.lk, ...l.ks])}`); },
   tip: d => sheet('Le truc à savoir', tipHtml(UN[d.u])),
@@ -589,7 +673,8 @@ const A = {
   xcat: d => { PAGES.xc = d.c; route(); }, xquiz: () => starters.xquiz(), xadd: d => { S.w[d.k] = [1, day() + 1, 0, 0, Date.now()]; save(); route(); toast('Ajoutée. Elle reviendra demain dans tes révisions.'); },
   theme: d => { const t = THEMES.find(x => x.id === d.t); if (d.m === 'ear' && !hear()) return settings(); if (d.m === 'new' && !t.ks.some(k => !S.w[k])) return toast('Tu as déjà vu tous les mots de ce thème.'); starters.theme(d.t, d.m); }, drill: () => starters.drill(),
   wf: d => { PAGES.wf = d.f; PAGES.wq = ''; PAGES.wn = 40; route(); }, more: () => { PAGES.wn = (PAGES.wn || 40) + 60; route(); },
-  quit() { if (ses.i === 0 || ses.over) return leave(); sheet('Tu t’arrêtes là ?', '<p>Les mots déjà travaillés sont enregistrés, erreurs comprises. L’étape, elle, sera à refaire.</p><button class="btn" data-a="shut">Je continue</button><button class="btn l" data-a="leave">Quitter</button>'); },
+  quit() { if (ses.kind === 'test') { if (!ses.i) { leave(); if (!S.set.sk && !ORDER.some(done)) levels(true); return; } return sheet('Tu arrêtes le test ?', `<button class="btn" data-a="shut">Je continue</button>${Object.keys(ses.un).length ? '<button class="btn l" data-a="teststop">Arrêter et voir mon niveau</button>' : ''}<button class="btn l" data-a="leave">Quitter sans rien changer</button>`); }
+    if (ses.i === 0 || ses.over) return leave(); sheet('Tu t’arrêtes là ?', '<p>Les mots déjà travaillés sont enregistrés, erreurs comprises. L’étape, elle, sera à refaire.</p><button class="btn" data-a="shut">Je continue</button><button class="btn l" data-a="leave">Quitter</button>'); },
   leave: () => { if (dlg.open) dlg.close(); leave(); },
   next: () => { ses.i++; draw(); }, check,
   pick(d, b) { if (cur.done) return; cur.sel = +d.i; $$('.opts .op').forEach(x => x.classList.toggle('sel', x === b)); const s = $('.bg', b), q = ses.q[ses.i]; if (s && q.k !== 'letb' && q.k !== 'hand' && hear()) say(s.textContent); enable(true); },
@@ -622,7 +707,8 @@ route();
 const old = LS.get('haide.ses');
 if (!S.set.g) settings(true);
 else if (old?.q && Date.now() - old.at < 36e5) { ses = old; draw(); }
-dlg.addEventListener('cancel', e => { if ($('[data-a=begin]', dlg)) e.preventDefault(); });
+else if (!S.set.sk && !ORDER.some(done)) levels(true);
+dlg.addEventListener('cancel', e => { if ($('[data-first]', dlg)) e.preventDefault(); });
 countOffline().catch(() => { });
 cloud.start().catch(() => { });
 window.claude?.use?.('tts').then(async t => { if (t && (await t.languages?.().catch(() => []) || []).some(l => /^bg/i.test(l))) V.tts = t; }).catch(() => { });
