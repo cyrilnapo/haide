@@ -4,7 +4,7 @@
    lignes « bulgare | français | note »
    exercices : ['c', phrase à trou, 'bonne|fausse|fausse', traduction, explication]
                ['s', situation, 'bonne|fausse|fausse', explication]
-   dialogues : ['n', bulgare, français] ou ['y', consigne, 'bonne|fausse|fausse', français, explication] */
+   dialogues (D : un seul, ou une liste) : ['n', bulgare, français] ou ['y', consigne, 'bonne|fausse|fausse', français, explication] */
 
 const LETTERS = `А а|a|comme « papa »|ма'ма|maman
 К к|k|comme « café »|кака'о|cacao
@@ -182,15 +182,15 @@ const UNITS = [
  ['c',"Гово'рите _ фре'нски?","ли|да|се",'Vous parlez français ?','ли transforme n’importe quelle phrase en question.'],
  ['s','Tu montres un plat inconnu dans une vitrine et tu veux son nom :',"Как се ка'зва това'?|Как се ка'зваш?|Как сте?",'се казва = ça s’appelle. се казваш = tu t’appelles.']]]
  ],
- D:{t:'Au comptoir, on engage la conversation', who:"Ива'н", l:[
+ D:{t:'Vasco, l’ami de Korso', who:"Ва'ско", l:[
  ['n',"Здраве'й! Как се ка'зваш?",'Salut ! Comment tu t’appelles ?'],
- ['y','Donne ton prénom (disons Alex) et renvoie la question.',"Ка'звам се А'лекс. А ти?|Ти си А'лекс.|Как се ка'зва А'лекс?",'Je m’appelle Alex. Et toi ?','казвам се + prénom, tout simplement.'],
- ['n',"Аз съм Ива'н, прия'тно ми е! Откъде' си?",'Moi c’est Ivan, enchanté ! Tu viens d’où ?'],
- ['y','Dis que tu viens de France.',"От Фра'нция съм.|Фра'нция е тук.|До Фра'нция, мо'ля.",'Je viens de France.','от pour l’origine.'],
- ['n',"О, су'пер! Гово'риш мно'го добре' бъ'лгарски!",'Oh, super ! Tu parles très bien bulgare !'],
+ ['y','C’est le vieil ami de ton grand-père. Donne ton prénom (disons Alex) et renvoie la question en le vouvoyant.',"Ка'звам се А'лекс. А Ви'е?|Ти си А'лекс. А Ви'е?|Как се ка'зва А'лекс?",'Je m’appelle Alex. Et vous ?','Lui te tutoie, toi tu vouvoies : а Вие?'],
+ ['n',"Аз съм Ва'ско, прия'тел на дя'до ти. Прия'тно ми е! От Фра'нция ли си?",'Moi c’est Vasco, un ami de ton grand-père. Enchanté ! Tu viens de France ?'],
+ ['y','Dis oui.',"Да, от Фра'нция съм.|Да, Фра'нция е тук.|Да, до Фра'нция, мо'ля.",'Oui, je viens de France.','от pour l’origine.'],
+ ['n',"Гово'риш мно'го добре' бъ'лгарски!",'Tu parles très bien bulgare !'],
  ['y','Reste modeste : juste un peu, tu apprends.',"Са'мо ма'лко, о'ще у'ча.|Не, не гово'ря фре'нски.|Не зна'м бъ'лгарин.",'Juste un peu, j’apprends encore.','само малко = seulement un peu.'],
  ['n',"На почи'вка ли си тук?",'Tu es ici en vacances ?'],
- ['y','Dis oui, et que c’est la première fois.',"Да, за пръв път съм тук.|Да, тук съм по ра'бота.|Не разби'рам.",'Oui, c’est la première fois que je viens.','за пръв път = pour la première fois.'],
+ ['y','Dis oui, tu es chez ton grand-père.',"Да, при дя'до съм.|Да, от дя'до съм.|Да, аз съм дя'до.",'Oui, je suis chez mon grand-père.','при + une personne = chez quelqu’un.'],
  ['n',"Добре' {дошъ'л/дошла'}!",'Bienvenue !'],
  ['y','Il y a une réponse toute faite :',"Добре' {зава'рил/зава'рила}!|Ня'ма защо'!|Дови'ждане!",'(réponse rituelle à « bienvenue »)','Personne ne te la demandera, mais si tu la sors, tu gagnes la soirée. Благодаря marche aussi.']]}},
 
@@ -471,7 +471,7 @@ const UNITS = [
  ['s','Tu es coincé(e) dans les bouchons. Tu envoies :',"Закъсня'вам, и'двам!|До у'тре!|Ко'лко е часъ'т?",'закъснявам = je suis en retard, идвам = j’arrive.'],
  ['c',"В _ часа' е сре'щата?","ко'лко|кога'|къде'",'À quelle heure est le rendez-vous ?','L’heure se demande avec « combien » : в колко часа.']]]
  ],
- D:{t:'Un ami t’appelle', who:"Ма'ртин", l:[
+ D:{t:'Svetlio t’appelle', who:"Све'тльо", l:[
  ['n',"Здраве'й! И'маш ли вре'ме дове'чера?",'Salut ! Tu as le temps ce soir ?'],
  ['y','Ce soir non, mais demain tu peux.',"Дове'чера не, но у'тре мо'га.|Вче'ра не, но у'тре мо'га.|Дове'чера да, у'тре не.",'Ce soir non, mais demain je peux.','но = mais.'],
  ['n',"Су'пер. В ко'лко часа'?",'Super. À quelle heure ?'],
@@ -635,15 +635,101 @@ const UNITS = [
  ['s','Un ami te raconte un truc incroyable. Tu relances :',"Наи'стина ли?|Вали'.|Прия'тно ми е.",'наистина ли? = vraiment ? Sur un ton surpris, il continue tout seul.'],
  ['c',"Не мо'га, _ рабо'тя.","защо'то|защо'|но",'Je ne peux pas, parce que je travaille.','защо = pourquoi, защото = parce que.']]]
  ],
- D:{t:'À une soirée', who:"Еле'на", l:[
- ['n',"И какво' рабо'тиш?",'Et tu fais quoi dans la vie ?'],
- ['y','Dis que tu fais des études.',"{Студе'нт/Студе'нтка} съм.|Не рабо'ти.|Рабо'тиш мно'го.",'Je suis {étudiant/étudiante}.','не работи voudrait dire « ça ne marche pas ».'],
- ['n',"Интере'сно! Харе'сва ли ти Бълга'рия?",'Intéressant ! La Bulgarie te plaît ?'],
+ D:{t:'Alena veut tout savoir', who:"Але'на", l:[
+ ['n',"Е, рабо'тиш ли ве'че?",'Alors, tu travailles déjà ?'],
+ ['y','Non, tu fais encore des études.',"Не, {студе'нт/студе'нтка} съм.|Не, не рабо'ти.|Не, рабо'тиш мно'го.",'Non, je suis {étudiant/étudiante}.','не работи voudrait dire « ça ne marche pas ».'],
+ ['n',"Бра'во! А харе'сва ли ти в Со'фия?",'Bravo ! Et tu te plais à Sofia ?'],
  ['y','Dis que tu te plais beaucoup ici.',"Да, мно'го ми харе'сва тук!|Да, аз харе'сва мно'го.|Да, мно'го съм тук.",'Oui, je me plais beaucoup ici !','харесва ми, toujours.'],
  ['n',"Кое' ти харе'сва най-мно'го?",'Qu’est-ce qui te plaît le plus ?'],
  ['y','Les gens et la nourriture.',"Хо'рата и храна'та.|Врата'та и на'емът.|Вче'ра и у'тре.",'Les gens et la nourriture.','хора = gens, храна = nourriture.'],
- ['n',"И'маш ли бра'тя и сестри'?",'Tu as des frères et sœurs ?'],
- ['y','Oui, une sœur.',"Да, и'мам една' сестра'.|Да, и'мам еди'н сестра'.|Да, ня'мам сестра'.",'Oui, j’ai une sœur.','една avec le féminin.']]}},
+ ['n',"А как е Е'ва?",'Et comment va Eva ?'],
+ ['y','Ta mère va bien.',"Ма'ма е добре', благодаря'.|Ма'ма съм добре', благодаря'.|Ма'ма си добре', благодаря'.",'Maman va bien, merci.','съм = je suis, си = tu es, е = il ou elle est.']]}},
+
+{id:'fam', t:'Chez Korso, en famille', bg:"При дя'до", can:'arriver dans la famille, tenir à table et garder le contact',
+ tip:`<p><b>Chez quelqu’un</b>, c’est <span lang="bg"><b>при</b></span> : <span lang="bg">при дядо</span> (chez grand-père), <span lang="bg">при Светльо</span> (chez Svetlio). Pour un lieu, on garde <span lang="bg">в</span> : <span lang="bg">в Карнобат</span>.</p>
+ <p><b>« De »</b> se dit <span lang="bg"><b>на</b></span> : <span lang="bg">баницата <b>на</b> мама</span> = la banitsa de maman.</p>
+ <p><b>À table</b>, on te resservira toujours. Dis <span lang="bg">сит съм</span> (<span lang="bg">сита съм</span> au féminin), « je n’ai plus faim », deux fois : la première ne compte pas.</p>`,
+ L:[
+ ['D’où on vient', `Това' е дя'до ми|c’est mon grand-père
+{Внук/Вну'чка} съм на Ко'рсо|je suis {le petit-fils/la petite-fille} de Korso
+Ма'йка ми е бъ'лгарка|ma mère est bulgare
+Дя'до ми е от Карноба'т|mon grand-père vient de Karnobat
+Той бе'ше фо'кусник|il était magicien
+Вси'чки го позна'ват|tout le monde le connaît
+Се'лото ни е Медко'вец|notre village, c’est Medkovets
+братовче'д|cousin
+братовче'дка|cousine
+родни'ни|la famille, les proches`, [
+ ['s','Au village, un ancien te demande « Чий си ти? », mot à mot « tu es à qui ? ». Il veut savoir :','de quelle famille tu es|quel âge tu as|où tu vas','La question classique des villages (à une fille : Чия си ти?). Donne le prénom de ton grand-père et tout s’éclaire.'],
+ ['c',"Дя'до ми е _ Карноба'т.","от|при|на",'Mon grand-père vient de Karnobat.','от = de, pour l’origine.'],
+ ['c',"Това' е дя'до _.","ми|аз|съм",'C’est mon grand-père.','Comme майка ми et сестра ми : le petit mot vient après.']]],
+ ['On arrive', `Вле'з!|entre !
+Ела' тук|viens ici
+Седни'|assieds-toi
+Ко'лко си {пора'снал/пора'снала}!|comme tu as grandi !
+Как пъту'ва?|tu as fait bon voyage ?
+{Уморе'н/Уморе'на} съм|je suis {fatigué/fatiguée}
+Мно'го ми ли'псваше|tu m’as beaucoup manqué
+По'здрави от ма'ма|tu as le bonjour de maman
+Вси'чки са добре'|tout le monde va bien
+при дя'до|chez grand-père`, [
+ ['c',"Аз съм _ дя'до.","при|в|от",'Je suis chez grand-père.','Chez quelqu’un : при. Dans un lieu : в.'],
+ ['s','Alena te serre dans ses bras, vous ne vous êtes pas vus depuis un an. Tu lui dis :',"Мно'го ми ли'псваше!|Мно'го е скъ'по!|Вси'чки са тук!",'липсваш ми = tu me manques, липсваше ми = tu m’as manqué.'],
+ ['s','Tu arrives sans ta mère. Tu transmets son bonjour :',"По'здрави от ма'ма!|По'здрави на ма'ма!|Ма'ма е ба'ница!",'от мама = de la part de maman, на мама = à maman.']]],
+ ['À table avec Korso', `шо'пската сала'та на дя'до|la salade chopska de grand-père
+ба'ницата на ма'ма|la banitsa de maman
+ма'лко раки'я|un peu de rakia
+Яж!|mange !
+Вземи' си о'ще|reprends-en
+{Сит/Си'та} съм|je n’ai plus faim
+Сти'га ми, благодаря'|ça me suffit, merci
+Прея'дох|j’ai trop mangé
+Не пи'я алкохо'л|je ne bois pas d’alcool
+Да ти помо'гна ли?|je t’aide ?
+Най-вку'сната ба'ница!|la meilleure des banitsas !`, [
+ ['c',"ба'ницата _ ма'ма","на|от|при",'la banitsa de maman','« De » = на.'],
+ ['s','On te ressert pour la troisième fois. Tu n’en peux plus :',"{Сит/Си'та} съм, благодаря'!|{Гла'ден/Гла'дна} съм, благодаря'!|Вземи' си о'ще!",'сит съм / сита съм = je n’ai plus faim. Répète-le, on insistera.'],
+ ['s','Korso te tend un verre de rakia et tu n’en veux pas :',"Благодаря', не пи'я алкохо'л.|Благодаря', не съм {гла'ден/гла'дна}.|Благодаря', прея'дох.",'пия = je bois. Trinque quand même avec ton jus.'],
+ ['s','La table est à débarrasser. Tu te lèves et tu proposes :',"Да ти помо'гна ли?|Да ми помо'гнеш ли?|Да се'днем ли?",'да ти помогна ли? = je t’aide ?']]],
+ ['Garder le contact', `Аз съм!|c’est moi !
+Защо' не отгова'ряш?|pourquoi tu ne réponds pas ?
+Видя' ли съобще'нието ми?|tu as vu mon message ?
+Пи'сах ти в WhatsApp|je t’ai écrit sur WhatsApp
+Пра'тих ти сни'мка|je t’ai envoyé une photo
+Той чете', но не отгова'ря|il lit, mais il ne répond pas
+Обади' се на дя'до|appelle grand-père
+Кога' ще до'йдеш пак?|tu reviens quand ?
+Ще до'йда през ля'тото|je viendrai cet été
+Целу'вки на вси'чки|bisous à tous
+Пази' се|prends soin de toi`, [
+ ['s','Korso a lu ton message, les deux coches sont bleues, et toujours rien. Tu l’appelles :',"Защо' не отгова'ряш?|Кога' отва'ряте?|Къде' е сме'тката?",'отговарям = répondre. Avec lui, mieux vaut appeler.'],
+ ['c',"Обади' _ на дя'до.","се|си|ми",'Appelle grand-père.','обаждам се = téléphoner, toujours avec се.'],
+ ['c',"Ще до'йда _ ля'тото.","през|при|от",'Je viendrai cet été.','Une saison : през лятото, през зимата.']]]
+ ],
+ D:[{t:'À table chez Korso', who:"Ко'рсо", l:[
+ ['n',"Добре' {дошъ'л/дошла'}! Ела', ела'!",'Bienvenue ! Viens, viens !'],
+ ['y','Réponds comme il faut.',"Добре' {зава'рил/зава'рила}, дя'до!|Добре' {дошъ'л/дошла'}, дя'до!|Дови'ждане, дя'до!",'Merci pour l’accueil, grand-père !','добре дошъл appelle toujours добре заварил, et добре дошла, добре заварила.'],
+ ['n',"Ко'лко си {пора'снал/пора'снала}! Как пъту'ва?",'Comme tu as grandi ! Tu as fait bon voyage ?'],
+ ['y','Oui, mais tu es fatigué(e).',"Добре', но съм {уморе'н/уморе'на}.|Добре', но си {уморе'н/уморе'на}.|Добре', но съм {сит/си'та}.",'Oui, mais je suis {fatigué/fatiguée}.','съм = je suis, си = tu es.'],
+ ['n',"Седни'! И'ма шо'пска сала'та и кеба'пчета.",'Assieds-toi ! Il y a de la salade chopska et des kebaptchés.'],
+ ['y','Dis que tu as très faim.',"Мно'го съм {гла'ден/гла'дна}!|Мно'го съм {сит/си'та}!|Мно'го съм {жа'ден/жа'дна}!",'J’ai très faim !','гладен = qui a faim, жаден = qui a soif, сит = rassasié.'],
+ ['n',"А'йде, наздра'ве!",'Allez, santé !'],
+ ['y','Trinque avec lui, les yeux dans les yeux.',"Наздра'ве, дя'до!|Ня'ма защо', дя'до!|Чести'та ба'ня, дя'до!",'Santé, grand-père !','честита баня, c’est pour qui sort de la douche.'],
+ ['n',"Вземи' си о'ще!",'Reprends-en !'],
+ ['y','Tu n’en peux plus, mais c’était très bon.',"{Сит/Си'та} съм! Мно'го е вку'сно!|{Гла'ден/Гла'дна} съм! Мно'го е вку'сно!|{Сит/Си'та} си! Мно'го е скъ'по!",'Je n’ai plus faim ! C’est très bon !','Un compliment avec le refus, et personne ne se vexe.'],
+ ['n',"А ба'ницата на Е'ва?",'Et la banitsa d’Eva ?'],
+ ['y','Là, il reste toujours de la place.',"За не'я ви'наги и'ма мя'сто!|За не'я ни'кога ня'ма мя'сто!|За не'я и'ма такси'!",'Pour elle, il y a toujours de la place !','нея = elle : баница est féminin. винаги = toujours, никога = jamais.']]},
+ {t:'Korso ne répond pas', who:"Ко'рсо", l:[
+ ['n',"А'ло? Кой е?",'Allô ? C’est qui ?'],
+ ['y','Dis que c’est toi.',"Дя'до, аз съм!|Дя'до, ти си!|Дя'до, той е!",'Grand-père, c’est moi !','аз съм = c’est moi.'],
+ ['n',"О, здраве'й! Как си?",'Oh, salut ! Comment ça va ?'],
+ ['y','Ça va. Demande-lui pourquoi il ne répond pas.',"Добре' съм. Защо' не отгова'ряш?|Добре' съм. Защо' не отгова'рям?|Добре' съм. Защо'то не отгова'ряш?",'Ça va. Pourquoi tu ne réponds pas ?','Tu → -ш : отговаряш. защото, c’est « parce que ».'],
+ ['n',"Аз чета' вси'чко!",'Moi, je lis tout !'],
+ ['y','Taquine-le : il lit, mais il ne répond pas.',"Чете'ш, но не отгова'ряш!|Чета', но не отгова'рям!|Отгова'ряш, но не чете'ш!",'Tu lis, mais tu ne réponds pas !','Je → чета, tu → четеш.'],
+ ['n',"Аз съм във Фе'йсбук! Кога' ще до'йдеш?",'Moi, je suis sur Facebook ! Tu viens quand ?'],
+ ['y','Cet été, avec ta mère.',"През ля'тото, с ма'ма.|През ля'тото, без ма'са.|Вче'ра, с ма'ма.",'Cet été, avec maman.','с = avec, без = sans.'],
+ ['n',"Су'пер! Ще напра'вя кеба'пчета.",'Super ! Je ferai des kebaptchés.'],
+ ['y','Dis-lui qu’il te manque et embrasse-le.',"Ли'псваш ми, дя'до! Целу'вам те!|Ли'псвам ти, дя'до! Помогни' ми!|Ли'псваш ми, дя'до! Не те чу'вам!",'Tu me manques, grand-père ! Je t’embrasse !','липсваш ми = tu me manques, липсвам ти = je te manque.']]}]},
 
 {id:'passe', t:'Raconter au passé', bg:"Какво' пра'ви вче'ра?", can:'raconter ton week-end et ce qui t’est arrivé',
  tip:`<p><b>Le passé de tous les jours</b> (aoriste) : au « je », il finit toujours par <b>-х</b>. <span lang="bg">ходи<b>х</b>, ядо<b>х</b>, видя<b>х</b>, купи<b>х</b></span>. Nous : <b>-хме</b>, vous : <b>-хте</b>, ils : <b>-ха</b>.</p>
@@ -682,13 +768,13 @@ const UNITS = [
  ['c',"Ни'кога _ съм {бил/била'} тук.","не|ли|ще",'Je ne suis jamais venu(e) ici.','Double négation obligatoire : никога не.'],
  ['s','Ta logeuse veut te resservir. Tu as déjà mangé ailleurs :',"Благодаря', ве'че я'дох.|Благодаря', гла'дно е.|Ни'кога не ям.",'вече = déjà. Prépare-toi, elle insistera.']]]
  ],
- D:{t:'Lundi matin', who:"Коле'гата", l:[
+ D:{t:'Vasco prend des nouvelles', who:"Ва'ско", l:[
  ['n',"Здраве'й! Как бе'ше уике'ндът?",'Salut ! Alors, ce week-end ?'],
  ['y','C’était génial.',"Бе'ше страхо'тно!|Ще е страхо'тно!|Страхо'тно съм!",'C’était génial !','беше = c’était, ще е = ce sera.'],
  ['n',"Какво' пра'ви?",'Tu as fait quoi ?'],
  ['y','Tu es allé(e) à la montagne.',"Хо'дих на планина'.|Хо'дя на планина'.|Ще хо'дя на планина'.",'Je suis allé(e) à la montagne.','-х final = passé, à la première personne.'],
  ['n',"Ху'баво! Видя' ли ме'чка?",'Chouette ! Tu as vu un ours ?'],
- ['y','Non, mais tu as mangé beaucoup de banitsa.',"Не, но я'дох мно'го ба'ница.|Не, но ям мно'го ме'чка.|Да, ни'кога.",'Non, mais j’ai mangé beaucoup de banitsa.','Il y a vraiment des ours en Bulgarie, mais ils t’évitent.'],
+ ['y','Non, mais tu as mangé la banitsa de ta mère.',"Не, но я'дох ба'ницата на ма'ма.|Не, но ям ба'ницата на ме'чката.|Да, ни'кога.",'Non, mais j’ai mangé la banitsa de maman.','Il y a vraiment des ours en Bulgarie, mais ils t’évitent.'],
  ['n',"{Бил/Била'} ли си на Ри'лските езера'?",'Tu es déjà {allé/allée} aux lacs de Rila ?'],
  ['y','Non, jamais.',"Не, ни'кога.|Не, вче'ра.|Да, ни'кога.",'Non, jamais.','никога = jamais.']]}},
 
@@ -731,10 +817,10 @@ const UNITS = [
  ['s','La ligne grésille :',"Не те чу'вам!|Не те и'скам!|Не съм тук!",'чувам = j’entends.'],
  ['s','Tu ne trouves pas le bar. Tu écris :',"Прати' ми лока'ция!|Дай ми сме'тката!|Ка'ня те!",'прати ми = envoie-moi.']]]
  ],
- D:{t:'Week-end à la mer', who:"Ни'ки", l:[
+ D:{t:'Week-end à Medkovets', who:"Але'на", l:[
  ['n',"А'ло, здраве'й! Какво' ще пра'виш в съ'бота?",'Allô, salut ! Tu fais quoi samedi ?'],
  ['y','Rien de spécial, pourquoi ?',"Ни'що осо'бено. Защо'?|Ни'що не пра'вих. Защо'?|Вче'ра. Защо'?",'Rien de spécial. Pourquoi ?','нищо особено = rien de spécial.'],
- ['n',"Ха'йде да оти'дем на море'!",'Allez, on va à la mer !'],
+ ['n',"Ха'йде да оти'дем на се'ло, в Медко'вец!",'Allez, on va au village, à Medkovets !'],
  ['y','Accepte avec plaisir et demande l’heure.',"С удово'лствие! В ко'лко часа'?|С удово'лствие! Ко'лко стру'ва?|Друг път! В ко'лко часа'?",'Avec plaisir ! À quelle heure ?','с удоволствие = avec plaisir.'],
  ['n',"Тръ'гваме в се'дем сутринта'.",'On part à sept heures du matin.'],
  ['y','C’est tôt, mais ça marche.',"Мно'го е ра'но, но ста'ва!|Мно'го е къ'сно, но ста'ва!|Мно'го е ра'но, ня'ма да до'йда!",'C’est très tôt, mais ça marche !','рано = tôt, късно = tard.'],
@@ -832,7 +918,7 @@ const UNITS = [
  ['s','« Ще дойдеш ли? » Tu hésites vraiment :',"Не съм {си'гурен/си'гурна}, ще ви'дим.|Да, разби'ра се!|Ня'ма как.",'ще видим = on verra.'],
  ['c',"_ да не вали' у'тре!","Дано'|Почти'|Ви'наги",'Pourvu qu’il ne pleuve pas demain !','дано да… = pourvu que…']]]
  ],
- D:{t:'Train raté', who:"Бо'би", l:[
+ D:{t:'Svetlio a raté son train', who:"Све'тльо", l:[
  ['n',"Ей, какво' ста'ва?",'Hé, quoi de neuf ?'],
  ['y','Rien de spécial, et toi ?',"Ни'що осо'бено. При теб?|Добре' сте. А Ви'е?|Ня'ма как. При теб?",'Rien de spécial. Et toi ?','Entre amis : при теб?'],
  ['n',"Ами', изпу'снах вла'ка…",'Ben, j’ai raté le train…'],
@@ -840,11 +926,118 @@ const UNITS = [
  ['n',"Да. Какво' да се пра'ви, ще взе'ма сле'дващия.",'Ouais. Que veux-tu, je prendrai le suivant.'],
  ['y','Propose un café en attendant.',"Ха'йде да пи'ем по едно' кафе'!|Ха'йде да изпу'снем едно' кафе'!|Взи'май едно' ха'пче!",'Allez, on va boire un café !','хайде да + verbe.'],
  ['n',"Ста'ва! Аз че'рпя.",'Ça marche ! C’est moi qui régale.'],
- ['y','Merci, et la prochaine fois c’est toi.',"Мерси'! Сле'дващия път че'рпя аз.|Мерси'! Вче'ра че'рпя аз.|Мерси'! Ни'кога не че'рпя.",'Merci ! La prochaine fois, c’est moi.','следващия път = la prochaine fois.']]}}
+ ['y','Merci, et la prochaine fois c’est toi.',"Мерси'! Сле'дващия път че'рпя аз.|Мерси'! Вче'ра че'рпя аз.|Мерси'! Ни'кога не че'рпя.",'Merci ! La prochaine fois, c’est moi.','следващия път = la prochaine fois.']]}},
+
+{id:'taxi', t:'Discuter dans le taxi', bg:"В такси'то", can:'papoter avec un chauffeur de Sofia, bouchons et politique compris',
+ tip:`<p><b>À Sofia, le chauffeur parle</b> : circulation, prix, politique. Pas besoin de tout suivre. <span lang="bg"><b>Така ли?</b></span> (ah bon ?), <span lang="bg"><b>Така е</b></span> (c’est vrai) et <span lang="bg"><b>Леле!</b></span> (oh là là !) tiennent tout le trajet.</p>
+ <p><b>Tu ne veux pas parler politique ?</b> <span lang="bg">Не разбирам от политика</span> : je n’y connais rien.</p>
+ <p><b>Avant de démarrer</b>, regarde le tarif collé sur la vitre et vérifie que le compteur (<span lang="bg">апаратът</span>) tourne. Vouvoie le chauffeur, même s’il te tutoie.</p>`,
+ L:[
+ ['On monte', `Свобо'ден ли сте?|vous êtes libre ?
+До то'зи адре'с, мо'ля|à cette adresse, s’il vous plaît
+Пусне'те апара'та, мо'ля|mettez le compteur, s’il vous plaît
+Бъ'рзам|je suis pressé(e)
+По кой път ще ми'нем?|on passe par où ?
+Ко'лко вре'ме е дота'м?|on met combien de temps ?
+Мо'же ли да пу'снете климати'ка?|vous pouvez mettre la clim ?
+Мо'же ли да отво'ря прозо'реца?|je peux ouvrir la fenêtre ?
+Прие'мате ли ка'рти?|vous prenez la carte ?
+Присти'гнахме|on est arrivés`, [
+ ['s','Le taxi démarre et le compteur reste éteint. Tu dis :',"Пусне'те апара'та, мо'ля.|Пусне'те му'зиката, мо'ля.|Задръ'жте ре'стото.",'пуснете = mettez en marche. Ici, апарат, c’est le compteur.'],
+ ['c',"До то'зи _, мо'ля.","адре'с|у'лица|га'ра",'À cette adresse, s’il vous plaît.','този + masculin : този адрес. Montre l’adresse sur ton téléphone.'],
+ ['s','Le chauffeur demande « Бързате ли? ». Il veut savoir si :','tu es pressé(e)|tu paies par carte|tu as chaud','бързам = je suis pressé(e).']]],
+ ['Il engage la conversation', `Откога' сте тук?|vous êtes là depuis quand ?
+От една' се'дмица|depuis une semaine
+И'мате ли родни'ни тук?|vous avez de la famille ici ?
+Дя'до ми живе'е в Со'фия|mon grand-père habite à Sofia
+Оти'вам при дя'до|je vais chez mon grand-père
+Откъде' зна'ете бъ'лгарски?|d’où vous connaissez le bulgare ?
+Отда'вна ли ка'рате такси'?|vous êtes taxi depuis longtemps ?
+И'ма ли ра'бота днес?|il y a du boulot aujourd’hui ?
+Как е живо'тът във Фра'нция?|comment est la vie en France ?
+Там е по-скъ'по|là-bas, c’est plus cher`, [
+ ['s','« Имате ли роднини тук? » Il te demande :','si tu as de la famille ici|si tu es né(e) ici|si tu as un logement ici','роднини = la famille au sens large : grand-père, cousins, tout le monde.'],
+ ['c',"Дя'до ми живе'е _ Со'фия.","в|от|при",'Mon grand-père habite à Sofia.','в + un lieu, при + une personne.'],
+ ['s','Silence dans la voiture. Pour lancer la discussion :',"И'ма ли ра'бота днес?|И'ма ли то'пла вода'?|И'маш ли га'дже?",'Avec cette question, un chauffeur est parti pour dix minutes.']]],
+ ['Politique et ronchonnades', `полити'ка|politique
+прави'телство|gouvernement
+и'збори|élections
+кору'пция|corruption
+Вси'чки са маскари'!|tous des crapules !
+Вси'чко поскъ'пва|tout augmente
+Запла'тите са ни'ски|les salaires sont bas
+Пак ремо'нт!|encore des travaux !
+Какво' ми'слите за и'зборите?|qu’est-ce que vous pensez des élections ?
+Не разби'рам от полити'ка|je n’y connais rien en politique
+Така' ли?|ah bon ?
+Прав сте|vous avez raison (à un homme)|à une femme : права сте
+По-ра'но бе'ше по-добре'|avant, c’était mieux`, [
+ ['s','Le chauffeur s’énerve : « Всички са маскари! ». Il parle :','des politiciens|de ses clients|de ses enfants','La conclusion de toute discussion politique. маскара = une crapule.'],
+ ['s','Il te demande ton avis sur le gouvernement. Pour ne pas te mouiller :',"Не разби'рам от полити'ка.|Вси'чки са маскари'!|Спре'те тук, мо'ля.",'разбирам от… = s’y connaître en…'],
+ ['c',"Какво' ми'слите _ и'зборите?","за|от|при",'Qu’est-ce que vous pensez des élections ?','мисля за… = penser quelque chose de…'],
+ ['s','Il parle depuis cinq minutes. Pour montrer que tu suis :',"Така' ли?|Дови'ждане.|Къде' си?",'Така ли? relance, Така е approuve. Alterne les deux.']]]
+ ],
+ D:[{t:'Le chauffeur curieux', who:"Шофьо'р", l:[
+ ['n',"До'бър ден! Закъде' сте?",'Bonjour ! Vous allez où ?'],
+ ['y','Montre l’adresse : tu vas chez ton grand-père.',"До то'зи адре'с, мо'ля. Оти'вам при дя'до.|До то'зи адре'с, мо'ля. Оти'вам без дя'до.|От то'зи адре'с, мо'ля. Дя'до е такси'.",'À cette adresse, s’il vous plaît. Je vais chez mon grand-père.','до = jusqu’à, при = chez.'],
+ ['n',"Ху'баво! Откъде' сте?",'Chouette ! Vous venez d’où ?'],
+ ['y','De France, mais ta mère est bulgare.',"От Фра'нция, но ма'йка ми е бъ'лгарка.|До Фра'нция, но ма'йка ми е бъ'лгарка.|От Фра'нция, но ма'йка ми е бъ'лгарин.",'De France, mais ma mère est bulgare.','българка pour une femme, българин pour un homme.'],
+ ['n',"Бра'во, гово'рите мно'го добре'! Как е живо'тът там?",'Bravo, vous parlez très bien ! Comment est la vie, là-bas ?'],
+ ['y','Plus chère. Et ici, on mange mieux.',"По-скъ'по е. А храна'та тук е по-вку'сна!|По-е'втино е. А храна'та тук е по-вку'сна!|По-скъ'по е. А тук ня'ма храна'!",'C’est plus cher. Et la nourriture est meilleure ici !','по- = plus : по-скъпо, по-вкусна.'],
+ ['n',"Разби'ра се! Откога' сте тук?",'Évidemment ! Vous êtes là depuis quand ?'],
+ ['y','Depuis une semaine.',"От една' се'дмица.|За една' се'дмица.|След една' се'дмица.",'Depuis une semaine.','от = depuis, за = pour, след = dans.'],
+ ['n',"Е'то, присти'гнахме. О'сем е'вро.",'Voilà, on est arrivés. Huit euros.'],
+ ['y','Paie, laisse la monnaie et souhaite-lui bon courage.',"Заповя'дайте, задръ'жте ре'стото. Ле'ка ра'бота!|Заповя'дайте, задръ'жте такси'то. Ле'ка ра'бота!|Заповя'дайте, къде' е ре'стото? Добро' у'тро!",'Tenez, gardez la monnaie. Bon courage !','лека работа se dit à quelqu’un qui reste travailler. Effet garanti.']]},
+ {t:'Bouchons et politique', who:"Шофьо'р", l:[
+ ['n',"Ле'ле, пак задръ'стване!",'Oh là là, encore un bouchon !'],
+ ['y','Rassure-le : tu n’es pas pressé(e).',"Споко'йно, не бъ'рзам.|Споко'йно, мно'го бъ'рзам.|Споко'йно, не пу'ша.",'Tranquille, je ne suis pas {pressé/pressée}.','бързам = je suis pressé(e), пуша = je fume.'],
+ ['n',"И пак ремо'нт! А вси'чко поскъ'пва!",'Et encore des travaux ! Et tout augmente !'],
+ ['y','Approuve.',"Така' е, прав сте.|Така' е, прав съм.|Не, вси'чко е безпла'тно.",'C’est vrai, vous avez raison.','прав сте = vous avez raison. прав съм, ce serait toi.'],
+ ['n',"Вси'чки са маскари'! Какво' ми'слите за и'зборите?",'Tous des crapules ! Vous pensez quoi des élections ?'],
+ ['y','Esquive : tu n’y connais rien.',"Не разби'рам от полити'ка.|Не разби'рам от раки'я.|Рабо'тя в прави'телството.",'Je n’y connais rien en politique.','La troisième réponse, « je travaille au gouvernement », c’est à tes risques.'],
+ ['n',"Ни'кой не разби'ра! По-ра'но бе'ше по-добре'.",'Personne n’y comprend rien ! Avant, c’était mieux.'],
+ ['y','Étonne-toi et relance-le.',"Така' ли? Защо'?|Такси' ли? Къде'?|Така' съм. Кой?",'Ah bon ? Pourquoi ?','Deux mots, et il repart.'],
+ ['n',"Ами', ня'маше задръ'ствания!",'Ben, il n’y avait pas de bouchons !'],
+ ['y','Change de sujet : il y a du boulot aujourd’hui ?',"Разби'рам. И'ма ли ра'бота днес?|Разби'рам. И'ма ли ра'бота вче'ра?|Разби'рам. И'ма ли ба'ня днес?",'Je comprends. Il y a du boulot aujourd’hui ?','днес = aujourd’hui, вчера = hier.'],
+ ['n',"И'ма! В задръ'стването апара'тът върви'!",'Il y en a ! Dans les bouchons, le compteur tourne !']]}]}
 ];
 
 /* Thèmes : u = unités ou leçons du parcours (unité.leçon), x = vocabulaire en plus */
 const THEMES = [
+{id:'taxi', t:'Dans le taxi', bg:"В такси'то", u:['taxi'], x:`апара'т|compteur (de taxi)
+тари'фа|tarif
+Мо'же ли ка'сов бон?|je peux avoir un reçu ?
+Мо'же ли да намали'те му'зиката?|vous pouvez baisser la musique ?
+кръсто'вище|carrefour
+ду'пка|trou, nid-de-poule
+Вси'чко е в ду'пки|il y a des trous partout
+да'нъци|impôts
+пе'нсия|retraite
+кмет|maire
+депута'т|député
+Мно'го е горе'що днес|il fait très chaud aujourd’hui
+фу'тбол|foot
+мач|match
+отбо'р|équipe
+За кой отбо'р сте?|vous êtes pour quelle équipe ?
+Ле'вски и'ли ЦСКА?|Levski ou CSKA ?|les deux grands clubs rivaux de Sofia
+Ви'тоша|le Vitocha, la montagne de Sofia`},
+{id:'famille', t:'La famille', bg:"Семе'йство", u:['fam','gens.0'], x:`семе'йство|famille
+роди'тели|parents
+ле'ля|tante
+ву'йчо|oncle (frère de la mère)
+чи'чо|oncle (frère du père)
+вну'ци|petits-enfants
+пле'менник|neveu
+пле'менница|nièce
+бе'бе|bébé
+Той е братовче'д на ма'ма|c’est un cousin de maman
+Тя е братовче'дка на ма'ма|c’est une cousine de maman
+стар прия'тел на дя'до|un vieil ami de grand-père
+Как се запозна'хте?|comment vous vous êtes rencontrés ?
+Разкажи' ми за Карноба'т|parle-moi de Karnobat
+Покажи' ми еди'н фо'кус!|montre-moi un tour de magie !
+Оби'чам те, дя'до|je t’aime, grand-père`},
 {id:'manger', t:'Manger et boire', bg:"Храна'", u:['cafe'], x:`храна'|nourriture
 кеба'пче|kebaptché (viande hachée grillée)
 кюфте'|boulette de viande
@@ -1064,9 +1257,10 @@ const EXPR = {
 Друг път!|jamais de la vie ! tu parles !|une autre fois|Au sens propre « une autre fois », mais lancé sèchement : hors de question.|– Ще плати'ш ли? – Друг път!|– Tu paies ? – Tu parles !|familier
 Ма'ни, ма'ни|laisse tomber, m’en parle pas|enlève, enlève|Quand le sujet t’épuise d’avance.|– Как е ра'ботата? – Ма'ни, ма'ни…|– Et le boulot ? – M’en parle pas…|familier
 Пи'сна ми|j’en ai marre|ça a crissé pour moi|Se complète avec от : писна ми от…|Пи'сна ми от дъжд!|J’en ai marre de la pluie !|familier
+Вси'чки са маскари'!|tous pourris !|ce sont tous des crapules|La conclusion de toute discussion politique, surtout en taxi.|– Кой ще спече'ли и'зборите? – Вси'чки са маскари'!|– Qui va gagner les élections ? – Tous pourris !|familier
 Не ми пу'ка|je m’en fiche|ça ne craque pas pour moi|Franc, pas vulgaire.|Не ми пу'ка какво' ка'зва.|Je me fiche de ce qu’il dit.|familier
 Ня'ма как|pas moyen|il n’y a pas comment|Un refus poli mais définitif.|Дове'чера ня'ма как.|Ce soir, pas moyen.|partout`,
-'Table et vœux': `Наздра'ве!|santé ! et : à tes souhaits !|à la santé|On trinque en se regardant dans les yeux. Se dit aussi quand quelqu’un éternue.|Ха'йде, наздра'ве!|Allez, santé !|partout
+'Table et vœux': `Наздра'ве!|santé ! et : à tes souhaits !|à la santé|On trinque en se regardant dans les yeux. Se dit aussi quand quelqu’un éternue.|А'йде, наздра'ве!|Allez, santé !|partout
 Да ти е сла'дко|régale-toi|que ce te soit doux|Quand quelqu’un mange, ou qu’il te remercie pour un repas.|– Мно'го е вку'сно! – Да ти е сла'дко!|– C’est très bon ! – Régale-toi !|partout
 Със здра'ве|profitez-en bien|avec santé|Dit pour un achat, un cadeau, un vêtement neuf.|Е'то ро'клята. Със здра'ве!|Voici la robe. Profitez-en bien !|partout
 Чести'та ба'ня!|(à qui sort de la douche)|joyeux bain|Oui, on te félicite d’avoir pris une douche. On répond merci.|– Чести'та ба'ня! – Мерси'!|– Joyeuse douche ! – Merci !|familier

@@ -80,7 +80,8 @@ LETTERS.split('\n').forEach(l => { const [b, f, n, ex, exf] = l.split('|'), k = 
 for (const u of UNITS) {
   UN[u.id] = u;
   u.ls = u.L.map(([t, w, ex, let_], i) => ({ id: u.id + '.' + i, u, i, t, ks: w.split('\n').map(l => add(l, u.id)), ex, lk: let_ ? [...let_].map(c => LK[c]) : [] }));
-  if (u.D) u.ls.push({ id: u.id + '.d', u, i: u.L.length, t: u.D.t, dlg: 1, ks: u.ls.flatMap(l => l.ks), ex: [], lk: [] });
+  u.D = [].concat(u.D || []); const all = u.ls.flatMap(l => l.ks);
+  u.D.forEach((D, n) => u.ls.push({ id: u.id + '.d' + (n ? n + 1 : ''), u, i: u.L.length + n, t: D.t, D, dlg: n + 1, ks: all, ex: [], lk: [] }));
   u.ls.forEach(l => LES[l.id] = l);
 }
 const ORDER = UNITS.flatMap(u => u.ls);
@@ -476,9 +477,10 @@ const PAGES = {
 };
 const wl = L => (L.length ? wlist(L.slice(0, PAGES.wn || 40).map(i => i.k)) : '<p class="mut" style="padding:14px 0">Aucun mot ici pour l’instant.</p>') + (L.length > (PAGES.wn || 40) ? `<button class="btn l" data-a="more" style="width:100%">Voir plus (${L.length - (PAGES.wn || 40)})</button>` : '');
 function themePage(t) {
-  const i = THEMES.indexOf(t);
+  const i = THEMES.indexOf(t), dl = t.u.filter(r => UN[r]).flatMap(r => UN[r].ls.filter(l => l.dlg));
   return `<section class="hero th1"><div class="in">${motif(i + 3)}<div class="bar" style="margin-bottom:12px"><button data-a="go" data-t="themes" aria-label="Retour aux thèmes">${ic('back')}Thèmes</button></div><h1 style="font-size:54px;line-height:.95;max-width:6.5em">${esc(t.t)}</h1><p lang="bg">${esc(B(t.bg))}</p></div></section>
     <div class="in"><div class="modes"><button class="btn" data-a="theme" data-t="${t.id}" data-m="mix">S’entraîner</button>${t.drill ? `<button class="btn l full" data-a="drill">Prix à l’oreille, sans fin</button>` : ''}<button class="btn l" data-a="theme" data-t="${t.id}" data-m="ear">Écouter</button><button class="btn l" data-a="theme" data-t="${t.id}" data-m="say">Parler</button><button class="btn l" data-a="theme" data-t="${t.id}" data-m="write">Écrire</button><button class="btn l" data-a="theme" data-t="${t.id}" data-m="new">Mots nouveaux</button></div>
+    ${dl.length ? `<h2>${dl.length > 1 ? 'Conversations' : 'Conversation'}</h2><div class="modes">${dl.map(l => `<button class="btn l full" data-a="start" data-l="${l.id}">${ic(done(l) ? 'ok' : 'expr')}${esc(l.t)}</button>`).join('')}</div><h2>Les mots</h2>` : ''}
     ${wlist(t.ks)}</div>`;
 }
 let tab = '';
@@ -550,7 +552,7 @@ const hand = (id, i) => ({ k: 'hand', r: [id, i], o: shuf(LES[id].ex[i][2].split
 
 function lessonQ(l) {
   const q = [], first = !S.l[l.id], ks = l.ks, pool = [...ks, ...l.lk];
-  if (l.dlg) return l.u.D.l.map((x, i) => x[0] === 'y' ? { k: 'turn', u: l.u.id, n: i, o: shuf(x[2].split('|').map((_, j) => j)) } : 0).filter(Boolean);
+  if (l.dlg) return l.D.l.map((x, i) => x[0] === 'y' ? { k: 'turn', u: l.u.id, d: l.dlg - 1, n: i, o: shuf(x[2].split('|').map((_, j) => j)) } : 0).filter(Boolean);
   if (first && l.i === 0) q.push({ k: 'tip', u: l.u.id });
   chunk(l.lk, l.lk.length > 8 ? 5 : 4).forEach(c => { q.push({ k: 'card', ks: c }); shuf(c).forEach((k, i) => q.push(ask(i % 2 ? 'frbg' : 'bgfr', k, l.lk))); });
   chunk(ks, 4).forEach((c, ci) => { if (first) q.push({ k: 'card', ks: c }); shuf(c).forEach((k, i) => q.push(l.lk.length ? mk(i % 2 ? 'bgfr' : 'read', k, ks) : ask(first ? ['bgfr', 'ear', 'frbg'][(i + ci) % 3] : ['frbg', 'ear', 'build'][(i + ci) % 3], k, pool))); });
@@ -580,8 +582,8 @@ const LV = [
   { n: 1, t: 'Je déchiffre', y: 'Tu déchiffres', d: 'Je lis le cyrillique, même lentement, mais je ne parle pas.' },
   { n: 4, t: 'Premiers mots', y: 'Tu as les premiers mots', d: 'Je salue, je me présente, je commande un café. Après, je suis vite {perdu/perdue}.' },
   { n: 8, t: 'Je me débrouille', y: 'Tu te débrouilles', d: 'Je demande un prix, mon chemin ou un rendez-vous, si on me parle lentement.' },
-  { n: 11, t: 'Je discute', y: 'Tu discutes', d: 'Je parle de ma famille, de mon travail et de mes goûts, surtout au présent.' },
-  { n: 14, t: 'Je raconte', y: 'Tu racontes', d: 'Je parle au passé et au futur, je règle un problème. Il me manque le naturel.' }
+  { n: 12, t: 'Je discute', y: 'Tu discutes', d: 'Je parle de ma famille, de mon travail et de mes goûts, surtout au présent.' },
+  { n: 15, t: 'Je raconte', y: 'Tu racontes', d: 'Je parle au passé et au futur, je règle un problème. Il me manque le naturel.' }
 ];
 function levels(first) {
   sheet('Ton niveau de bulgare', `<button class="btn" data-a="test"${first ? ' data-first="1"' : ''}>Fais-moi passer un test</button>
@@ -629,7 +631,7 @@ function testAns(ok) {
   hush(); draw();
 }
 /* le plus haut niveau dont presque toutes les unités sont validées ; l'alphabet se rattrape à part */
-const levelOf = un => LV.reduce((best, v, i) => i && UNITS.slice(0, v.n).filter(u => !un[u.id] && (i === 1 || u.id !== 'abc')).length <= Math.floor(v.n / 5) ? i : best, 0);
+const levelOf = un => LV.reduce((best, v, i) => i && UNITS.slice(0, v.n).filter(u => !un[u.id] && (i === 1 || u.id !== 'abc')).length <= Math.floor(v.n / 6) ? i : best, 0);
 function testRow(q) {
   if (q.k === 'num') { const b = numBg(q.n) + " е'вро"; return `<div class="wr">${sndB(b)}<div>${bgSpan(b)}${phLine(b)}<span class="fr">${q.n} €</span></div></div>`; }
   if (q.k !== 'hand') return wrow(q.id, { plain: 1 });
@@ -684,7 +686,7 @@ const Q = { // chaque type : titre, corps, bonne réponse (texte bulgare), tradu
   say: q => ({ t: 'Dis-le à voix haute', b: `<p class="ctx pr"><b>${esc(fr(I[q.id]))}</b></p><p class="mut">Lance-toi avant de regarder la réponse. C’est l’exercice qui fait parler.</p>${micOff ? '' : `<div class="earb"><button class="snd" data-a="mic" aria-label="Parler dans le micro">${ic('mic')}</button></div><p class="mut" id="heard" style="text-align:center">Touche le micro et parle</p>`}`, cta: 'Voir la réponse' }),
   pairs: q => ({ t: 'Associe les paires', none: 1, b: `<div class="opts two">${(q.L ??= shuf(q.ks)).map((k, i) => [k, (q.R ??= shuf(q.ks))[i]]).map(([a, b]) => `<button class="op" data-a="pair" data-k="${esc(a)}" data-s="b">${bgSpan(I[a].b)}</button><button class="op" data-a="pair" data-k="${esc(b)}" data-s="f">${esc(fr(I[b]).replace(/ \(.*\)$/, ''))}</button>`).join('')}</div>` }),
   hand: q => { const e = exOf(q), o = e[2].split('|'); return { t: e[0] === 'c' ? 'Complète' : 'En situation', b: `${e[0] === 'c' ? `<p class="big"><span class="bg" lang="bg">${esc(B(e[1])).replace(/ ?_/, m => (m[0] === ' ' ? ' ' : '') + '<span class="blank">&nbsp;</span>')}</span></p><p class="mut">${esc(e[3])}</p>` : `<p class="ctx">${mixed2(e[1])}</p>`}<div class="opts">${q.o.map((j, i) => optBtn(mixed(o[j]), i)).join('')}</div>` }; },
-  turn: q => { const D = UN[q.u].D, x = D.l[q.n], o = x[2].split('|'); return { t: D.t, say: D.l[q.n - 1]?.[1], b: `<div class="msg" id="msg">${thread(D, q.n)}</div><p class="ctx"><b>${esc(x[1])}</b></p><div class="opts">${q.o.map((j, i) => optBtn(bgSpan(o[j]), i)).join('')}</div>` }; },
+  turn: q => { const D = UN[q.u].D[q.d || 0], x = D.l[q.n], o = x[2].split('|'); return { t: D.t, say: D.l[q.n - 1]?.[1], b: `<div class="msg" id="msg">${thread(D, q.n)}</div><p class="ctx"><b>${esc(x[1])}</b></p><div class="opts">${q.o.map((j, i) => optBtn(bgSpan(o[j]), i)).join('')}</div>` }; },
   num: q => ({ t: 'Combien ?', auto: 1, b: `${hear() ? `<div class="earb">${sndB(numBg(q.n) + " е'вро", 1)}</div>` : `<p class="big">${bgSpan(numBg(q.n) + " е'вро")}</p>`}<div class="opts two">${q.o.map((n, i) => optBtn(`<b style="font-size:24px">${n} €</b>`, i)).join('')}</div>` })
 };
 const mixed2 = s => esc(s).replace(/«\s([^»]*[а-я][^»]*)\s»/gi, (_, x) => `« <span class="bg" lang="bg">${acc(x.replace(/&#39;/g, "'"))}</span> »`);
@@ -728,7 +730,7 @@ function check() {
   if (q.k === 'say') { cur.done = true; rec?.abort?.(); $$('.qz .earb,#heard').forEach(e => e.hidden = true); const f = $('#ft'); f.innerHTML = `<div class="fb"><div class="sol">${sndB(it.b)}<div>${bgSpan(it.b)}${phLine(it.b)}</div></div><p class="mut">Tu l’avais, à voix haute et sans aide ?</p></div><div class="duo"><button class="btn o" data-a="self" data-v="0">Pas encore</button><button class="btn g" data-a="self" data-v="1">Oui</button></div>`; if (hear()) say(it.b); return; }
   if (cur.sel == null) return;
   if (q.k === 'hand') { const e = exOf(q), o = e[2].split('|'), ok = q.o[cur.sel] === 0, g = gx(o[0], S.set.g); mark(q.o.indexOf(0)); const sol = e[0] === 'c' ? e[1].replace('_', o[0]) : cyr(o[0]) ? o[0] : ''; if (e[0] === 'c') { const b = $('.blank'); b.textContent = acc(g); } return answer(ok, sol, e[0] === 'c' ? e[3] : '', e[e.length - 1], ok ? [] : linked(sol || e[1])); }
-  if (q.k === 'turn') { const D = UN[q.u].D, x = D.l[q.n], g = x[2].split('|')[0], ok = q.o[cur.sel] === 0; mark(q.o.indexOf(0)); $('#msg').innerHTML = thread(D, q.n, 1); return answer(ok, g, x[3], x[4], ok ? [] : linked(g)); }
+  if (q.k === 'turn') { const D = UN[q.u].D[q.d || 0], x = D.l[q.n], g = x[2].split('|')[0], ok = q.o[cur.sel] === 0; mark(q.o.indexOf(0)); $('#msg').innerHTML = thread(D, q.n, 1); return answer(ok, g, x[3], x[4], ok ? [] : linked(g)); }
   const ok = cur.sel === q.a; mark(q.a);
   if (q.k === 'num') return answer(ok, numBg(q.n) + " е'вро", q.n + ' euros', '', []);
   if (it.let) return answer(ok, it.ex, it.exf, `${it.b[0]} : « ${it.f} », ${it.n}.`, [q.id]);
@@ -739,7 +741,7 @@ function finish() {
   if (ses.kind === 'test') return testEnd();
   const s = ses, l = s.kind === 'lesson' && LES[s.id], tot = s.ok + s.ko, pc = tot ? Math.round(s.ok / tot * 100) : 100, was = streak();
   log(10, 0, 0, 1); if (l) { const o = S.l[l.id] || [0, 0, 0]; S.l[l.id] = [o[0] + 1, Math.max(o[1], pc), Date.now()]; }
-  save(); LS.set('haide.ses', null); const ui = l ? UNITS.indexOf(l.u) : rnd(15), dn = l ? l.u.ls.filter(done).length : 0, all = l && dn === l.u.ls.length, n = nextL(), sk = streak(); fx(all ? 'unit' : 'done');
+  save(); LS.set('haide.ses', null); const ui = l ? UNITS.indexOf(l.u) : rnd(UNITS.length), dn = l ? l.u.ls.filter(done).length : 0, all = l && dn === l.u.ls.length, n = nextL(), sk = streak(); fx(all ? 'unit' : 'done');
   $('#over').innerHTML = `<div class="end">${motif(ui, l ? Math.floor(dn / l.u.ls.length * 4) : 4)}<h1>${all ? 'Unité brodée' : pc === 100 ? 'Sans faute' : 'C’est fait'}</h1>
     <p style="text-align:center">${all ? `Tu sais maintenant ${esc(l.u.can)}.` : sk > was ? `${plur(sk, 'jour')} de suite. À demain ?` : 'Chaque passage ancre un peu plus les mots.'}</p>
     <div class="nums"><div><b>+${s.ok + 10}</b>points</div><div><b>${pc}%</b>de justes</div><div><b>${s.miss.length}</b>à revoir demain</div></div>
