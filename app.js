@@ -213,53 +213,54 @@ function sayDevice(text, slow, btn) {
 const warm = ks => { const P = new Set(); for (const k of ks) { const c = I[k] && CLIP.get(clipKey(gx(I[k].let ? I[k].ex : I[k].b, S.set.g))); if (c) P.add(c[0]); } [...P].slice(0, 5).forEach(p => bank(p).catch(() => { })); };
 
 /* ============ effets sonores ============ */
-/* Fabriqués ici, sans fichier, à partir de trois briques graves et rondes, jamais au-dessus de 800 Hz :
-   b = bulle, une goutte dont la hauteur glisse de f à g (le toucher) ; n = note, une lame sourde (les réponses) ; s = souffle (le passage à la suite).
-   Chaque son : [volume, écho, ...[brique, départ, f, g, durée, force]].
+/* Fabriqués ici, sans fichier. Au toucher, un vrai clic : un choc de quelques millièmes de seconde, trop court pour qu'on entende une note.
+   Aux réponses, des petites notes qui s'enchaînent, dans le médium.
+   Chaque son : [volume, écho, ...[brique, départ, hauteur, durée, force]] ; c = clic (hauteur relative à la famille choisie), n = note en Hz.
    La fin d'étape suit le rythme bulgare de la ratchenitsa : deux temps courts et un long (2 + 2 + 3). */
 const CUES = {
-  tap: [.34, 0, ['b', 0, 440, 215, .08, 1]],
-  pick: [.36, 0, ['b', 0, 290, 450, .1, 1]],
-  back: [.32, 0, ['b', 0, 390, 180, .11, 1]],
-  key: [.2, 0, ['b', 0, 360, 260, .04, 1]],
-  next: [.36, 0, ['s', 0, 320, 1000, .17, .5], ['b', .075, 270, 430, .12, 1]],
-  good: [.31, .5, ['n', 0, 392, 0, .3, .8], ['n', .095, 523, 0, .62, 1], ['n', .095, 659, 0, .5, .32], ['n', .095, 262, 0, .5, .4]],
-  bad: [.46, .15, ['n', 0, 294, 0, .22, .9], ['n', .13, 220, 0, .4, 1]],
-  miss: [.4, .1, ['n', 0, 247, 0, .26, 1]],
-  done: [.31, .7, ['n', 0, 330, 0, .35, .8], ['n', .14, 392, 0, .35, .85], ['n', .28, 440, 0, .35, .9], ['n', .49, 523, 0, 1, 1], ['n', .49, 330, 0, .9, .5], ['n', .49, 262, 0, .9, .5]],
-  unit: [.3, .8, ['n', 0, 330, 0, .35, .8], ['n', .14, 392, 0, .35, .8], ['n', .28, 440, 0, .35, .85], ['n', .49, 392, 0, .35, .85], ['n', .63, 440, 0, .35, .9], ['n', .77, 523, 0, .35, .9], ['n', .98, 659, 0, 1.3, .8], ['n', .98, 523, 0, 1.3, .9], ['n', .98, 392, 0, 1.2, .5], ['n', .98, 262, 0, 1.2, .6]]
+  tap: [.6, 0, ['c', 0, 1, .06, 1]],
+  pick: [.66, 0, ['c', 0, 1.1, .06, 1]],
+  back: [.52, 0, ['c', 0, .82, .06, 1]],
+  key: [.34, 0, ['c', 0, 1.25, .05, 1]],
+  next: [.66, 0, ['c', 0, .92, .06, 1], ['c', .065, 1.2, .06, .6]],
+  duo: [.2, .15, ['n', 0, 554, .16, .8], ['n', .07, 659, .24, 1]],
+  good: [.26, .3, ['n', 0, 440, .2, .8], ['n', .085, 554, .2, .9], ['n', .17, 659, .45, 1]],
+  bad: [.34, .1, ['n', 0, 370, .17, .9], ['n', .12, 294, .3, 1]],
+  miss: [.32, .1, ['n', 0, 311, .2, 1]],
+  done: [.27, .4, ['n', 0, 440, .22, .8], ['n', .13, 494, .22, .85], ['n', .26, 554, .3, .9], ['n', .455, 659, .8, 1], ['n', .455, 440, .7, .45]],
+  unit: [.27, .5, ['n', 0, 440, .22, .8], ['n', .13, 494, .22, .8], ['n', .26, 554, .3, .85], ['n', .455, 554, .22, .85], ['n', .585, 659, .22, .9], ['n', .715, 740, .3, .9], ['n', .91, 659, 1.1, 1], ['n', .91, 554, 1, .6], ['n', .91, 440, 1, .6]]
 };
-const SCALE = [262, 294, 330, 392, 440, 523, 587, 659];                      // les mots qu'on pose montent la gamme
-const stepCue = n => { const f = SCALE[Math.min(n, SCALE.length - 1)]; return [.42 * (262 / f) ** .75, 0, ['b', 0, f * .78, f, .13, 1], ['n', .012, f, 0, .2, .35]]; };
+/* familles de clics : [hauteur du corps en Hz, durée du corps en s, part de sec, volume] */
+const CLICKS = { clavier: [370, .0045, 1.1, 1], souris: [640, .0022, .9, .95], bois: [430, .0075, .3, .75] };
 const HZ = 22050;
-function cook([vol, room, ...parts]) {
-  const R = HZ, end = Math.max(...parts.map(p => p[1] + p[4])) + (room ? .2 : .02), N = Math.ceil(end * R), x = new Float32Array(N), y = new Float32Array(N), P = 2 * Math.PI / R;
+function cook([vol, room, ...parts], [body, tau, dry, gain]) {
+  const R = HZ, end = Math.max(...parts.map(p => p[1] + p[3])) + (room ? .2 : 0), N = Math.ceil(end * R), x = new Float32Array(N), y = new Float32Array(N), P = 2 * Math.PI / R;
   let seed = 7; const noise = () => (seed = seed * 16807 % 2147483647) / 1073741823 - 1;
-  for (const [k, at, f, g, d, v] of parts) {
-    let a = 0, lo = 0, bd = 0; const o = Math.round(at * R), M = Math.min(N - o, Math.ceil(d * R));
+  for (const [k, at, h, d, v] of parts) {
+    let a = 0; const o = Math.round(at * R), M = Math.min(N - o, Math.ceil(d * R));
     for (let i = 0; i < M; i++) {
-      const t = i / R, fin = Math.min(1, (M - i) / 110); let w;
-      if (k === 'b') { a += P * (g + (f - g) * Math.exp(-t / (d * .28))); w = (1 - Math.exp(-t / .0015)) * Math.exp(-t / (d * .3)) * (Math.sin(a) + .32 * Math.sin(2 * a) * Math.exp(-t / (d * .2))) + .1 * noise() * Math.exp(-t / .002); }
-      else if (k === 'n') { a += P * f * (1 + .03 * Math.exp(-t / .012)); w = (1 - Math.exp(-t / .004)) * (.75 * Math.exp(-t / (d * .22)) + .25 * Math.exp(-t / (d * .6))) * (Math.sin(a) + .4 * Math.sin(2 * a) * Math.exp(-t / (d * .22)) + .14 * Math.sin(3 * a) * Math.exp(-t / (d * .1)) + .25 * Math.sin(a / 2) * Math.exp(-t / (d * .25))); }
-      else { const c = P * (f + (g - f) * t / d); lo += c * bd; bd += c * (noise() - lo - 1.1 * bd); w = bd * Math.sin(Math.PI * t / d) ** 2; }
-      x[o + i] += w * v * fin;
+      const t = i / R; let w;
+      if (k === 'c') { const f = 2 * Math.PI * body * h * t; w = (1 - Math.exp(-t / .0003)) * (Math.sin(f) * Math.exp(-t / tau) + .55 * Math.sin(1.83 * f) * Math.exp(-t / tau * 1.7) + .3 * Math.sin(2.9 * f) * Math.exp(-t / tau * 2.6) + dry * (.25 * Math.sin(4.7 * f) * Math.exp(-t / tau * 4) + .5 * noise() * Math.exp(-t / .0009))); }
+      else { a += P * h; w = (1 - Math.exp(-t / .003)) * (.8 * Math.exp(-t / (d * .2)) + .2 * Math.exp(-t / (d * .5))) * (Math.sin(a) + .28 * Math.sin(2 * a) * Math.exp(-t / (d * .15)) + .08 * Math.sin(3 * a) * Math.exp(-t / (d * .08))); }
+      x[o + i] += w * v * Math.min(1, (M - i) / 110);
     }
   }
-  let p = 0, q = 0, top = 0; const c = 1 - Math.exp(-P * 2400), E = [[.031, .3], [.053, .22], [.079, .16], [.113, .1], [.151, .06]].map(([t, g]) => [Math.round(t * R), g * room]);
+  let p = 0, q = 0, top = 0; const c = 1 - Math.exp(-P * (parts[0][0] === 'c' ? 5500 : 2600)), E = [[.031, .3], [.053, .22], [.079, .16], [.113, .1], [.151, .06]].map(([t, g]) => [Math.round(t * R), g * room]);
   for (let i = 0; i < N; i++) {
     let w = x[i]; if (room) for (const [n, g] of E) if (i >= n) w += x[i - n] * g;
     p += c * (w - p); q += c * (p - q); y[i] = Math.tanh(q * .9); top = Math.max(top, Math.abs(y[i]));    // adouci en haut, un peu épaissi
   }
+  if (parts[0][0] === 'c') vol *= gain;
   for (let i = 0; i < N; i++) y[i] *= vol / top * Math.min(1, (N - i) / 200);
   return y;
 }
-let AC = null; const BUF = {}, fxOn = () => S.set.fx !== false, pcm = (k, n) => BUF[k + (n ?? '')] ??= cook(k === 'step' ? stepCue(n) : CUES[k]);
+let AC = null; const BUF = {}, fxOn = () => S.set.fx !== false, fam = () => CLICKS[S.set.fx] ? S.set.fx : 'clavier', pcm = k => BUF[k + fam()] ??= cook(CUES[k], CLICKS[fam()]);
 Object.keys(CUES).forEach((k, i) => setTimeout(() => fxOn() && pcm(k), 900 + i * 70));        // prêts avant le premier toucher, sans gêner l'affichage
-function fx(name, n) {
+function fx(name) {
   if (!fxOn()) return;
   try {
     AC ??= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume();
-    const d = pcm(name, name === 'step' ? Math.min(n, SCALE.length - 1) : undefined), b = AC.createBuffer(1, d.length, HZ), o = AC.createBufferSource();
+    const d = pcm(name), b = AC.createBuffer(1, d.length, HZ), o = AC.createBufferSource();
     b.getChannelData(0).set(d); o.buffer = b; o.connect(AC.destination); o.start();
   } catch { }
 }
@@ -276,9 +277,7 @@ function cue(a, d, before) {
   if (['say', 'mic', 'self', 'pair'].includes(a) || ses?.over && ['next', 'check', 'dunno', 'teststop'].includes(a)) return;   // la mélodie de fin joue seule
   if (q && q !== before) return fx('next');                                  // une nouvelle question vient d'arriver
   if (a === 'check') return q?.k === 'say' ? fx('tap') : undefined;
-  if (a === 'opt' && d.k === 'fx') return fx('good');
-  if (a === 'tile') return fx('step', cur.line.length - 1);
-  fx({ pick: 'pick', key: 'key', untile: 'back', shut: 'back', quit: 'back', leave: 'back' }[a] || 'tap');
+  fx({ pick: 'pick', tile: 'pick', key: 'key', untile: 'back', shut: 'back', quit: 'back', leave: 'back' }[a] || 'tap');
 }
 
 /* ============ site installable : hors connexion, installation, sauvegarde ============ */
@@ -462,7 +461,7 @@ dlg.addEventListener('click', e => { if (e.target === dlg) { dlg.close(); fx('ba
 const tipHtml = u => `<div class="tip">${u.tip}</div>`;
 
 function settings(first) {
-  const s = S.set, seg = (k, os) => `<div class="seg">${os.map(([v, t]) => `<button class="chip" data-a="opt" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${(k === 'fx' ? fxOn() : s[k]) === v}">${t}</button>`).join('')}</div>`;
+  const s = S.set, seg = (k, os) => `<div class="seg">${os.map(([v, t]) => `<button class="chip" data-a="opt" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${(k === 'fx' ? fxOn() && fam() : s[k]) === v}">${t}</button>`).join('')}</div>`;
   sheet(first ? 'Avant de commencer' : 'Réglages', `
     <div class="set"><b>En parlant de toi, tu accordes au…</b>${seg('g', [['m', 'masculin'], ['f', 'féminin']])}<span class="mut">Le bulgare change beaucoup de mots : ${esc(acc("гла'ден"))} / ${esc(acc("гла'дна"))} (« affamé / affamée »).</span></div>
     <div class="set"><b>Objectif par jour</b>${seg('goal', [[20, '5 min'], [40, '10 min'], [80, '20 min']])}</div>
@@ -470,7 +469,7 @@ function settings(first) {
     <div class="set"><b>Ton niveau${s.lv >= 0 && LV[s.lv] ? ` : ${LV[s.lv].t.toLowerCase()}` : ''}</b><button class="btn l" data-a="levels">Changer de niveau ou passer le test</button></div>
     <div class="set"><b>Prononciation écrite à la française</b>${seg('tr', [[true, 'affichée'], [false, 'masquée']])}<span class="mut">Masque-la dès que tu lis bien le cyrillique, tu progresseras plus vite.</span></div>
     <div class="set"><b>Vitesse de la voix</b>${seg('slow', [[.7, 'lente'], [.9, 'posée'], [1.05, 'réelle']])}<button class="btn l" data-a="say" data-s="До'бър ден! Мо'же ли едно' кафе'?">${ic('snd')}Tester la voix</button></div>
-    <div class="set"><b>Effets sonores</b>${seg('fx', [[true, 'activés'], [false, 'coupés']])}</div>
+    <div class="set"><b>Clics et effets sonores</b>${seg('fx', [['clavier', 'clavier'], ['souris', 'souris'], ['bois', 'bois'], [false, 'coupés']])}</div>
     ${WEB ? `<div class="set"><b>Sans réseau</b>${offline.n >= packs().length ? '<span class="mut">Tous les sons sont sur cet appareil. L’appli marche en avion, en montagne, partout.</span>' : `<button class="btn l" data-a="getall">Télécharger tous les sons (9 Mo)</button><span class="mut">À faire avant de partir : l’appli parlera même sans connexion.</span>`}</div>
     ${ME.app ? '' : '<div class="set"><b>Sur ton écran d’accueil</b><button class="btn l" data-a="install">Installer l’appli</button></div>'}
     <div class="set"><b>Apprendre à deux</b><button class="btn l" data-a="share">Envoyer l’appli à quelqu’un</button><span class="mut">Chacun garde sa propre progression.</span></div>
@@ -654,7 +653,7 @@ function draw() {
   const x = Q[q.k](q), pc = T ? UNITS.findIndex(u => u.id === q.u) / UNITS.length * 100 : ses.i / ses.q.length * 100; cur.x = x; o.hidden = false; $('#view').inert = $('#nav').inert = true;
   o.innerHTML = `<div class="ses"><header><button data-a="quit" aria-label="Quitter">${ic('x')}</button><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pc)}"><i style="width:${pc}%"></i></div>${T ? `<span class="qn">Question ${ses.i + 1}</span>` : `<button data-a="swords">${ic('list')}Mots</button>`}</header><section class="qz"><h2>${nb(esc(x.t))}</h2>${nb(x.b)}</section><footer id="ft">${foot()}</footer></div>`;
   o.scrollTop = 0; if (q.k === 'turn') $('.opts', o).scrollIntoView({ block: 'end' });
-  const au = $('.big .snd,.earb .snd', o); if (x.auto && au && hear()) later(au.dataset.s, 240, au); else if (x.say && hear()) later(x.say, 240);
+  const au = $('.big .snd,.earb .snd', o); if (x.auto && au && hear()) later(au.dataset.s, 170, au); else if (x.say && hear()) later(x.say, 170);
   if (q.k === 'type' && !matchMedia('(pointer:coarse)').matches) $('#typ').focus();
 }
 const foot = () => { const x = cur.x; return ses.kind === 'test' ? '<button class="btn" id="chk" data-a="check" disabled>Valider</button><button class="txt" data-a="dunno">Je ne sais pas</button>' : x.info ? `<button class="btn" data-a="next">${x.info}</button>` : x.none ? '' : `<button class="btn" id="chk" data-a="check" ${x.cta ? '' : 'disabled'}>${x.cta || 'Vérifier'}</button>`; };
@@ -747,17 +746,17 @@ levels: d => levels(!!d.first), test: () => starters.test(), level: d => { const
     if (ses.i === 0 || ses.over) return leave(); sheet('Tu t’arrêtes là ?', '<p>Les mots déjà travaillés sont enregistrés, erreurs comprises. L’étape, elle, sera à refaire.</p><button class="btn" data-a="shut">Je continue</button><button class="btn l" data-a="leave">Quitter</button>'); },
   leave: () => { if (dlg.open) dlg.close(); leave(); },
   next: () => { ses.i++; draw(); }, check,
-  pick(d, b) { if (cur.done) return; cur.sel = +d.i; $$('.opts .op').forEach(x => x.classList.toggle('sel', x === b)); const s = $('.bg', b), q = ses.q[ses.i]; if (s && q.k !== 'letb' && q.k !== 'hand' && hear()) later(s.textContent, 90); enable(true); },
+  pick(d, b) { if (cur.done) return; cur.sel = +d.i; $$('.opts .op').forEach(x => x.classList.toggle('sel', x === b)); const s = $('.bg', b), q = ses.q[ses.i]; if (s && q.k !== 'letb' && q.k !== 'hand' && hear()) later(s.textContent, 70); enable(true); },
   tile(d) { if (!cur.line.includes(+d.i)) { cur.line.push(+d.i); redrawLine(); } }, untile(d) { cur.line.splice(+d.p, 1); redrawLine(); },
   key(d) { const e = $('#typ'), s = e.selectionStart ?? e.value.length, t = e.selectionEnd ?? s; if (d.c === '<') { const f = s === t ? Math.max(0, s - 1) : s; e.value = e.value.slice(0, f) + e.value.slice(t); e.setSelectionRange(f, f); } else { e.value = e.value.slice(0, s) + d.c + e.value.slice(t); e.setSelectionRange(s + 1, s + 1); } enable(e.value.trim()); },
   tr: (d, b) => { b.textContent = d.f; }, mic: (d, b) => mic(b),
   self(d) { const it = I[ses.q[ses.i].id]; answer(d.v === '1', it.b, it.f, it.n, [it.k]); },
   pair(d, b) {
     if (cur.pk?.b === b) { fx('back'); b.classList.remove('sel'); cur.pk = null; return; }
-    if (d.s === 'b' && hear()) later(I[d.k].b, 90);
+    if (d.s === 'b' && hear()) later(I[d.k].b, 70);
     if (!cur.pk || cur.pk.s === d.s) { fx('pick'); cur.pk?.b.classList.remove('sel'); cur.pk = { ...d, b }; b.classList.add('sel'); return; }
     const p = cur.pk; cur.pk = null; p.b.classList.remove('sel');
-    if (p.k === d.k) { [b, p.b].forEach(x => { x.classList.add('ok', 'gone'); x.disabled = true; }); if ($$('.opts .op:not(.gone)').length) fx('step', $$('.opts .op.gone').length / 2 - 1); else { const q = ses.q[ses.i]; q.ks.forEach(k => { if (!(cur.w ||= new Set).has(k)) grade(k, true); }); answer(cur.bad < 2, '', '', cur.bad ? 'Les paires ratées repartent dans tes révisions.' : '', []); } }
+    if (p.k === d.k) { [b, p.b].forEach(x => { x.classList.add('ok', 'gone'); x.disabled = true; }); if ($$('.opts .op:not(.gone)').length) fx('duo'); else { const q = ses.q[ses.i]; q.ks.forEach(k => { if (!(cur.w ||= new Set).has(k)) grade(k, true); }); answer(cur.bad < 2, '', '', cur.bad ? 'Les paires ratées repartent dans tes révisions.' : '', []); } }
     else { const k = p.s === 'b' ? p.k : d.k; cur.bad++; fx('miss'); (cur.w ||= new Set).add(k); grade(k, false);[b, p.b].forEach(x => { x.classList.add('shk'); setTimeout(() => x.classList.remove('shk'), 320); }); }
   }
 };
