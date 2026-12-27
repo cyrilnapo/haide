@@ -94,11 +94,15 @@ const fr = it => gx(it.f, S.set.g), nw = it => norm(gx(it.b, 'm')).split(' ').le
 /* ============ progression ============ */
 const IV = [0, 1, 3, 7, 16, 35, 90];                    // jours avant la prochaine révision, par niveau
 const fresh = () => ({ v: 1, ep: 0, set: { g: null, goal: 40, tr: true, slow: 0.9 }, st: 0, w: {}, l: {}, d: {} });
-let S = LS.get('haide.s') || fresh();
+/* mots remplacés dans le cours : la progression suit */
+const MOVED = { 'от франция съм': 'от швейцария съм', 'живея в париж': 'живея в швейцария', 'как е животът във франция': 'как е животът в швейцария' };
+const move = s => { for (const k in MOVED) if (s?.w?.[k]) { const n = MOVED[k]; if (!s.w[n] || s.w[k][4] > s.w[n][4]) s.w[n] = s.w[k]; delete s.w[k]; } return s; };
+let S = move(LS.get('haide.s')) || fresh();
 const DEV = LS.get('haide.dev') || Math.random().toString(36).slice(2, 8); LS.set('haide.dev', DEV);
 const sorted = o => Object.fromEntries(Object.keys(o).sort().map(k => [k, o[k]]));
 const pack = s => JSON.stringify({ v: 1, ep: s.ep, set: sorted(s.set), st: s.st, w: sorted(s.w), l: sorted(s.l), d: sorted(Object.fromEntries(Object.entries(s.d).map(([k, v]) => [k, sorted(v)]))) });
 function merge(a, b) {
+  move(b);
   if (a.ep !== b.ep) return a.ep > b.ep ? a : b;
   const m = { ...a, w: { ...a.w }, l: { ...a.l }, d: { ...a.d } };
   if (b.st > a.st) { m.set = { ...a.set, ...b.set }; m.st = b.st; }

@@ -158,15 +158,15 @@ const UNITS = [
  ['c',"Ти от Со'фия ли _?","си|съм|сте",'Tu es de Sofia ?','ти → си. Et ли se met juste après « от София », le mot sur lequel porte la question.'],
  ['s','On te présente la mère d’un ami. Après son prénom, tu dis :',"Прия'тно ми е.|Как си?|Ча'о.",'приятно ми е = enchanté(e). Et как си? serait trop familier avec elle.']]],
  ['D’où tu viens', `Откъде' си?|tu viens d’où ?
-От Фра'нция съм|je viens de France
-{Францу'зин/Французо'йка} съм|je suis {français/française}
-Живе'я в Пари'ж|j’habite à Paris
+От Швейца'рия съм|je viens de Suisse
+Гово'ря фре'нски|je parle français
+Живе'я в Швейца'рия|j’habite en Suisse
 бъ'лгарин|Bulgare (homme)
 бъ'лгарка|Bulgare (femme)
 Тук съм на почи'вка|je suis ici en vacances
 Тук съм по ра'бота|je suis ici pour le travail
 За пръв път съм тук|c’est la première fois que je viens ici`, [
- ['c',"Аз съм _ Фра'нция.","от|в|до",'Je viens de France.','от = de (origine), в = dans, до = jusqu’à.'],
+ ['c',"Аз съм _ Швейца'рия.","от|в|до",'Je viens de Suisse.','от = de (origine), в = dans, до = jusqu’à.'],
  ['c',"Живе'я _ Со'фия.","в|от|съм",'J’habite à Sofia.','Pour une ville où l’on est : в.'],
  ['s','Le chauffeur demande « На почивка ли сте? ». Il veut savoir si :','tu es en vacances|tu es fatigué(e)|tu veux faire une pause','почивка, c’est à la fois la pause et les vacances. Avec на … ли сте, il parle de vacances.']]],
  ['Je ne comprends pas', `Гово'ря ма'лко бъ'лгарски|je parle un peu bulgare
@@ -185,8 +185,8 @@ const UNITS = [
  D:{t:'Vasco, l’ami de Korso', who:"Ва'ско", l:[
  ['n',"Здраве'й! Как се ка'зваш?",'Salut ! Comment tu t’appelles ?'],
  ['y','C’est le vieil ami de ton grand-père. Donne ton prénom (disons Alex) et renvoie la question en le vouvoyant.',"Ка'звам се А'лекс. А Ви'е?|Ти си А'лекс. А Ви'е?|Как се ка'зва А'лекс?",'Je m’appelle Alex. Et vous ?','Lui te tutoie, toi tu vouvoies : а Вие?'],
- ['n',"Аз съм Ва'ско, прия'тел на дя'до ти. Прия'тно ми е! От Фра'нция ли си?",'Moi c’est Vasco, un ami de ton grand-père. Enchanté ! Tu viens de France ?'],
- ['y','Dis oui.',"Да, от Фра'нция съм.|Да, Фра'нция е тук.|Да, до Фра'нция, мо'ля.",'Oui, je viens de France.','от pour l’origine.'],
+ ['n',"Аз съм Ва'ско, прия'тел на дя'до ти. Прия'тно ми е! В Швейца'рия ли живе'еш?",'Moi c’est Vasco, un ami de ton grand-père. Enchanté ! Tu habites en Suisse ?'],
+ ['y','Dis oui.',"Да, живе'я в Швейца'рия.|Да, живе'еш в Швейца'рия.|Да, живе'я без Швейца'рия.",'Oui, j’habite en Suisse.','живея = j’habite, живееш = tu habites.'],
  ['n',"Гово'риш мно'го добре' бъ'лгарски!",'Tu parles très bien bulgare !'],
  ['y','Reste modeste : juste un peu, tu apprends.',"Са'мо ма'лко, о'ще у'ча.|Не, не гово'ря фре'нски.|Не зна'м бъ'лгарин.",'Juste un peu, j’apprends encore.','само малко = seulement un peu.'],
  ['n',"На почи'вка ли си тук?",'Tu es ici en vacances ?'],
@@ -636,12 +636,12 @@ const UNITS = [
  ['c',"Не мо'га, _ рабо'тя.","защо'то|защо'|но",'Je ne peux pas, parce que je travaille.','защо = pourquoi, защото = parce que.']]]
  ],
  D:{t:'Alena veut tout savoir', who:"Але'на", l:[
- ['n',"Е, рабо'тиш ли ве'че?",'Alors, tu travailles déjà ?'],
- ['y','Non, tu fais encore des études.',"Не, {студе'нт/студе'нтка} съм.|Не, не рабо'ти.|Не, рабо'тиш мно'го.",'Non, je suis {étudiant/étudiante}.','не работи voudrait dire « ça ne marche pas ».'],
- ['n',"Бра'во! А харе'сва ли ти в Со'фия?",'Bravo ! Et tu te plais à Sofia ?'],
+ ['n',"Здраве'й! Харе'сва ли ти в Со'фия?",'Salut ! Tu te plais à Sofia ?'],
  ['y','Dis que tu te plais beaucoup ici.',"Да, мно'го ми харе'сва тук!|Да, аз харе'сва мно'го.|Да, мно'го съм тук.",'Oui, je me plais beaucoup ici !','харесва ми, toujours.'],
  ['n',"Кое' ти харе'сва най-мно'го?",'Qu’est-ce qui te plaît le plus ?'],
  ['y','Les gens et la nourriture.',"Хо'рата и храна'та.|Врата'та и на'емът.|Вче'ра и у'тре.",'Les gens et la nourriture.','хора = gens, храна = nourriture.'],
+ ['n',"И какво' оби'чаш да пра'виш?",'Et qu’est-ce que tu aimes faire ?'],
+ ['y','Voyager et manger de la banitsa.',"Оби'чам да пъту'вам и да ям ба'ница.|Оби'чаш да пъту'ваш и да яде'ш ба'ница.|Оби'чам да пъту'ваш и да яде'ш ба'ница.",'J’aime voyager et manger de la banitsa.','Tous les verbes sont à « je » : обичам, пътувам, ям.'],
  ['n',"А как е Е'ва?",'Et comment va Eva ?'],
  ['y','Ta mère va bien.',"Ма'ма е добре', благодаря'.|Ма'ма съм добре', благодаря'.|Ма'ма си добре', благодаря'.",'Maman va bien, merci.','съм = je suis, си = tu es, е = il ou elle est.']]}},
 
@@ -954,7 +954,7 @@ const UNITS = [
 Откъде' зна'ете бъ'лгарски?|d’où vous connaissez le bulgare ?
 Отда'вна ли ка'рате такси'?|vous êtes taxi depuis longtemps ?
 И'ма ли ра'бота днес?|il y a du boulot aujourd’hui ?
-Как е живо'тът във Фра'нция?|comment est la vie en France ?
+Как е живо'тът в Швейца'рия?|comment est la vie en Suisse ?
 Там е по-скъ'по|là-bas, c’est plus cher`, [
  ['s','« Имате ли роднини тук? » Il te demande :','si tu as de la famille ici|si tu es né(e) ici|si tu as un logement ici','роднини = la famille au sens large : grand-père, cousins, tout le monde.'],
  ['c',"Дя'до ми живе'е _ Со'фия.","в|от|при",'Mon grand-père habite à Sofia.','в + un lieu, при + une personne.'],
@@ -981,7 +981,7 @@ const UNITS = [
  ['n',"До'бър ден! Закъде' сте?",'Bonjour ! Vous allez où ?'],
  ['y','Montre l’adresse : tu vas chez ton grand-père.',"До то'зи адре'с, мо'ля. Оти'вам при дя'до.|До то'зи адре'с, мо'ля. Оти'вам без дя'до.|От то'зи адре'с, мо'ля. Дя'до е такси'.",'À cette adresse, s’il vous plaît. Je vais chez mon grand-père.','до = jusqu’à, при = chez.'],
  ['n',"Ху'баво! Откъде' сте?",'Chouette ! Vous venez d’où ?'],
- ['y','De France, mais ta mère est bulgare.',"От Фра'нция, но ма'йка ми е бъ'лгарка.|До Фра'нция, но ма'йка ми е бъ'лгарка.|От Фра'нция, но ма'йка ми е бъ'лгарин.",'De France, mais ma mère est bulgare.','българка pour une femme, българин pour un homme.'],
+ ['y','De Suisse, mais ta mère est bulgare.',"От Швейца'рия, но ма'йка ми е бъ'лгарка.|До Швейца'рия, но ма'йка ми е бъ'лгарка.|От Швейца'рия, но ма'йка ми е бъ'лгарин.",'De Suisse, mais ma mère est bulgare.','българка pour une femme, българин pour un homme.'],
  ['n',"Бра'во, гово'рите мно'го добре'! Как е живо'тът там?",'Bravo, vous parlez très bien ! Comment est la vie, là-bas ?'],
  ['y','Plus chère. Et ici, on mange mieux.',"По-скъ'по е. А храна'та тук е по-вку'сна!|По-е'втино е. А храна'та тук е по-вку'сна!|По-скъ'по е. А тук ня'ма храна'!",'C’est plus cher. Et la nourriture est meilleure ici !','по- = plus : по-скъпо, по-вкусна.'],
  ['n',"Разби'ра се! Откога' сте тук?",'Évidemment ! Vous êtes là depuis quand ?'],
