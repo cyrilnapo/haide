@@ -228,3 +228,4 @@ dialog::backdrop{background:rgba(30,4,10,.62)}
 .ses>footer .txt,.end>.txt{justify-self:center}
 .qn{font-weight:600;white-space:nowrap;padding-right:4px}
 .end h2{font-size:30px;margin-top:10px}.end .can{font-size:17px}
+.hr{display:flex;align-items:center;justify-content:space-between;gap:12px}.hr input{min-width:120px;min-height:46px;padding:0 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);font-size:18px;font-weight:600;text-align:center}

@@ -106,7 +106,7 @@ function merge(a, b) {
   for (const k in b.d) { m.d[k] = { ...m.d[k] }; for (const v in b.d[k]) m.d[k][v] = m.d[k][v] ? m.d[k][v].map((x, i) => Math.max(x, b.d[k][v][i] || 0)) : b.d[k][v]; }
   return m;
 }
-const save = () => { LS.set('haide.s', S); cloud.push(); };
+const save = () => { LS.set('haide.s', S); cloud.push(); clearTimeout(save.t); save.t = setTimeout(() => remState(), 700); };
 const cloud = {
   ref: null, ready: false, last: '', busy: false, again: false, t: 0, state: 'local',
   async start() {
@@ -279,6 +279,46 @@ function cue(a, d, before) {
   if (a === 'check') return q?.k === 'say' ? fx('tap') : undefined;
   fx({ pick: 'pick', tile: 'pick', key: 'key', untile: 'back', shut: 'back', quit: 'back', leave: 'back' }[a] || 'tap');
 }
+
+/* ============ rappel quotidien (site installable seulement) ============ */
+/* Un petit serveur (dossier rappel/) réveille l'appareil à l'heure choisie ; le texte est écrit sur place par sw.js. Réglage propre à l'appareil, hors sauvegarde. */
+const REM = { srv: WEB && document.documentElement.dataset.rappel || '', can: 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, busy: false };
+const rem = () => ({ on: false, h: '19:00', ...LS.get('haide.rappel') }), zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris', hTxt = h => h.replace(':', ' h ');
+async function remCall(method, path, body) { const r = await fetch(REM.srv + path, { method, body: body && JSON.stringify(body), signal: AbortSignal.timeout?.(12000) }); if (!r.ok) throw Error(r.status); return r.json(); }
+async function remPut(r) {
+  const reg = await navigator.serviceWorker.ready; let s = await reg.pushManager.getSubscription();
+  if (!s) { const { cle } = await remCall('GET', '/cle'); s = await Promise.race([reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(cle.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) }), new Promise((_, no) => setTimeout(() => no(Error('trop long')), 6e4))]); }
+  const { endpoint, keys } = s.toJSON(), id = r.id || [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
+  await remCall('PUT', '/rappel/' + id, { endpoint, p256dh: keys.p256dh, auth: keys.auth, h: r.h, tz: zone() });
+  LS.set('haide.rappel', { on: true, h: r.h, id, tz: zone(), at: Date.now() }); await remState();
+}
+async function remState() {
+  const r = rem(); if (!REM.srv || !r.on || !window.caches) return; const T = day(), due = {};
+  for (let i = 0; i < 8; i++) due[T + i] = Object.keys(S.w).filter(k => I[k] && S.w[k][1] <= T + i).length;
+  await (await caches.open('haide-rappel')).put('etat', new Response(JSON.stringify({ ...r, due, fait: dayTot(T)[3] ? T : 0, srv: REM.srv }))).catch(() => { });
+}
+async function remSet(on) {
+  if (REM.busy || on === rem().on) return;
+  if (on && await Notification.requestPermission() !== 'granted') return remDraw();
+  REM.busy = true; remDraw();
+  try {
+    if (on) { await remPut(rem()); toast(`C’est réglé : un rappel chaque jour à ${hTxt(rem().h)}.`); }
+    else {
+      const r = rem(); LS.set('haide.rappel', { on: false, h: r.h }); await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe();
+      await caches.delete('haide-rappel'); if (r.id) await remCall('DELETE', '/rappel/' + r.id).catch(() => { });      // sans réseau, le serveur l'apprendra au prochain envoi
+    }
+  } catch { if (on) toast('Le rappel n’a pas pu être réglé. Vérifie ta connexion et réessaie.'); }
+  REM.busy = false; remDraw();
+}
+async function remHour(h) { const r = rem(); if (!r.on || h === r.h) return; try { await remPut({ ...r, h }); toast(`Rappel réglé à ${hTxt(h)}.`); } catch { toast('L’heure n’a pas pu être changée. Vérifie ta connexion et réessaie.'); remDraw(); } }
+function remHtml() {
+  if (!REM.srv) return ''; const r = rem(), no = REM.can && Notification.permission === 'denied', on = r.on && REM.can && !no;
+  return `<div class="set" id="rem"><b>Rappel pour réviser</b>${!REM.can ? `<span class="mut">${!ME.ios ? 'Ce navigateur ne gère pas les rappels. Ouvre l’appli dans Chrome.' : ME.app ? 'Il faut une version plus récente d’iOS (16.4 ou plus) pour recevoir les rappels.' : 'Sur iPhone, installe d’abord l’appli sur ton écran d’accueil (bouton plus bas), puis ouvre-la depuis là.'}</span>`
+    : `<div class="seg">${[[1, 'chaque jour'], [0, 'coupé']].map(([v, t]) => `<button class="chip" data-a="rem" data-v="${v}" aria-pressed="${on === !!v}" ${REM.busy ? 'disabled' : ''}>${t}</button>`).join('')}</div>
+    ${on ? `<label class="hr">À quelle heure ?<input type="time" id="remh" value="${r.h}" required></label>` : ''}
+    <span class="mut">${REM.busy ? 'Un instant… La première fois, ça peut prendre une demi-minute.' : no ? 'Les notifications de Haïdé sont bloquées sur cet appareil. Autorise-les dans ses réglages, puis reviens ici.' : 'Une seule notification par jour, même quand l’appli est fermée.'}</span>`}</div>`;
+}
+const remDraw = () => { const e = $('#rem'); if (e) e.outerHTML = nb(remHtml()); };
 
 /* ============ site installable : hors connexion, installation, sauvegarde ============ */
 const ME = { ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, app: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, ask: null };
@@ -465,6 +505,7 @@ function settings(first) {
   sheet(first ? 'Avant de commencer' : 'Réglages', `
     <div class="set"><b>En parlant de toi, tu accordes au…</b>${seg('g', [['m', 'masculin'], ['f', 'féminin']])}<span class="mut">Le bulgare change beaucoup de mots : ${esc(acc("гла'ден"))} / ${esc(acc("гла'дна"))} (« affamé / affamée »).</span></div>
     <div class="set"><b>Objectif par jour</b>${seg('goal', [[20, '5 min'], [40, '10 min'], [80, '20 min']])}</div>
+    ${first ? '' : remHtml()}
     ${first ? `<button class="btn" data-a="levels" data-first="1" ${s.g ? '' : 'disabled'}>Continuer</button>` : `
     <div class="set"><b>Ton niveau${s.lv >= 0 && LV[s.lv] ? ` : ${LV[s.lv].t.toLowerCase()}` : ''}</b><button class="btn l" data-a="levels">Changer de niveau ou passer le test</button></div>
     <div class="set"><b>Prononciation écrite à la française</b>${seg('tr', [[true, 'affichée'], [false, 'masquée']])}<span class="mut">Masque-la dès que tu lis bien le cyrillique, tu progresseras plus vite.</span></div>
@@ -725,6 +766,7 @@ function redrawLine() { const q = ses.q[ses.i]; $('#line').innerHTML = cur.line.
 
 /* ============ actions ============ */
 const A = {
+  rem: d => { remSet(d.v === '1').catch(() => { }); },
   install, backup, async share() { const d = { title: 'Haïdé', text: 'Haïdé, pour apprendre à parler bulgare', url: location.origin + location.pathname }; if (navigator.share) { try { await navigator.share(d); } catch { } } else { try { await navigator.clipboard.writeText(d.url); toast('Lien copié.'); } catch { toast(d.url); } } }, getall: () => getAll(), noinst() { LS.set('haide.noinst', 1); route(); },
   restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.txt,text/plain,application/json'; i.onchange = () => i.files[0] && restore(i.files[0]); i.click(); },
   go: d => go(d.t), say: (d, b) => say(d.s, !!d.slow, b.classList.contains('snd') ? b : null), settings: () => settings(), shut: () => dlg.close(),
@@ -765,6 +807,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'typ') enable(e.target.value.trim());
   if (e.target.id === 'wq') { PAGES.wq = e.target.value; const q = norm(e.target.value), f = PAGES.wf || 'vus'; $('#wl').innerHTML = wl(VOC.filter(i => q ? norm(i.b).includes(q) || norm(i.f).includes(q) || plain(latin(i.b)).includes(plain(q)) : f === 'vus' ? S.w[i.k] : f === 'acquis' ? lvl(i.k) === 2 : f === 'neufs' ? !S.w[i.k] : true)); }
 });
+document.addEventListener('change', e => { if (e.target.id !== 'remh' || !e.target.value) return; const h = e.target.value; clearTimeout(REM.t); REM.t = setTimeout(() => remHour(h), 900); });   // la molette de l'iPhone passe par toutes les heures
 document.addEventListener('keydown', e => {
   if (!ses || ses.over || dlg.open) return;
   if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); (cur.done ? $('#nx') : $('#chk:not([disabled])') || $('#ft .btn[data-a=next]'))?.click(); }
@@ -779,6 +822,7 @@ else if (old?.q && Date.now() - old.at < 36e5) { ses = old; draw(); }
 else if (!S.set.sk && !ORDER.some(done)) levels(true);
 dlg.addEventListener('cancel', e => { if ($('[data-first]', dlg)) e.preventDefault(); });
 countOffline().catch(() => { });
+if (REM.srv && REM.can && rem().on) { const r = rem(); if (Notification.permission === 'granted' && (r.tz !== zone() || Date.now() - r.at > 5 * 864e5)) remPut(r).catch(() => { }); else remState(); }   // en voyage, l'heure suit le pays
 cloud.start().catch(() => { });
 window.claude?.use?.('tts').then(async t => { if (t && (await t.languages?.().catch(() => []) || []).some(l => /^bg/i.test(l))) V.tts = t; }).catch(() => { });
 }
