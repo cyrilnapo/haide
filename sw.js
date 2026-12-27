@@ -1,5 +1,5 @@
 /* Hors connexion : l'appli est gardée entière, les sons au fur et à mesure (ou tous d'un coup depuis les réglages). */
-const APP='haide-app-42038eb709', SON='haide-voix', V='a340c535';
+const APP='haide-app-9c495ec3ab', SON='haide-voix', V='a340c535';
 const SHELL=["./","style.css","polices.css","data.js","voix.js","app.js","manifest.webmanifest","icone-192.png","polices/ss-cyrillic.woff2","polices/ss-latin-ext.woff2","polices/ss-latin.woff2","polices/xc-cyrillic.woff2","polices/xc-latin-ext.woff2","polices/xc-latin.woff2"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(APP).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

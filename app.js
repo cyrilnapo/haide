@@ -212,6 +212,39 @@ function sayDevice(text, slow, btn) {
 /* charge d'avance le son d'une séance */
 const warm = ks => { const P = new Set(); for (const k of ks) { const c = I[k] && CLIP.get(clipKey(gx(I[k].let ? I[k].ex : I[k].b, S.set.g))); if (c) P.add(c[0]); } [...P].slice(0, 5).forEach(p => bank(p).catch(() => { })); };
 
+/* ============ effets sonores ============ */
+/* Chaque effet est une suite de notes [fréquence, départ, durée, volume], jouées par une lame de marimba fabriquée ici, sans fichier.
+   La fin d'étape suit le rythme bulgare de la ratchenitsa : deux temps courts et un long (2 + 2 + 3). */
+const CUES = {
+  tap: [[587, 0, .09, .1]], back: [[440, 0, .09, .1]], pick: [[740, 0, .1, .1]], key: [[880, 0, .05, .05]],
+  good: [[784, 0, .28, .17], [1175, .09, .42, .17]], bad: [[440, 0, .24, .16], [349, .13, .4, .18]], miss: [[370, 0, .22, .16]],
+  done: [[587, 0, .3, .16], [740, .15, .3, .16], [880, .3, .3, .16], [1175, .53, .8, .17], [740, .53, .8, .08]],
+  unit: [[587, 0, .3, .16], [740, .15, .3, .16], [880, .3, .3, .16], [740, .53, .3, .16], [880, .68, .3, .16], [1175, .83, .3, .16], [1480, 1.06, 1.1, .16], [1175, 1.06, 1.1, .1], [880, 1.06, 1.1, .08]]
+};
+const SCALE = [587, 659, 740, 880, 988, 1175, 1319, 1480];                   // les mots qu'on pose montent la gamme
+function ring(ctx, out, notes) {
+  for (const [f, at, d, v] of notes) for (const [m, g, k] of [[1, 1, 1], [2, .1, .6], [3.93, .2, .3]]) {
+    const t = ctx.currentTime + at + .005, o = ctx.createOscillator(), a = ctx.createGain();
+    o.frequency.value = f * m; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v * g, t + .004); a.gain.exponentialRampToValueAtTime(.0001, t + d * k + .01);
+    o.connect(a); a.connect(out); o.start(t); o.stop(t + d * k + .03);
+  }
+}
+let AC = null; const fxOn = () => S.set.fx !== false;
+function fx(name, n) {
+  if (!fxOn()) return;
+  try { AC ??= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); ring(AC, AC.destination, name === 'step' ? [[SCALE[Math.min(n, SCALE.length - 1)], 0, .16, .12]] : CUES[name]); } catch { }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && AC?.state === 'running') AC.suspend(); });
+/* le son de chaque bouton ; la voix, le micro et les corrections ont déjà le leur */
+function cue(a, d) {
+  const q = ses?.q?.[ses.i];
+  if (['say', 'mic', 'self', 'pair'].includes(a) || ses?.over && ['next', 'check', 'dunno', 'teststop'].includes(a)) return;   // la mélodie de fin joue seule
+  if (a === 'check') return ses?.kind === 'test' || q?.k === 'say' ? fx('tap') : undefined;
+  if (a === 'opt' && d.k === 'fx') return fx('good');
+  if (a === 'tile') return fx('step', cur.line.length - 1);
+  fx({ pick: 'pick', key: 'key', untile: 'back', shut: 'back', quit: 'back', leave: 'back' }[a] || 'tap');
+}
+
 /* ============ site installable : hors connexion, installation, sauvegarde ============ */
 const ME = { ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1, app: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, ask: null };
 const packs = () => Object.keys(VOIX.p), offline = { n: 0, busy: false };
@@ -389,11 +422,11 @@ addEventListener('hashchange', () => { if (!ses) route(); });
 /* feuille du bas */
 const dlg = $('#sheet');
 function sheet(title, html) { dlg.innerHTML = `<div class="shh"><h2>${title}</h2><button data-a="shut" aria-label="Fermer">${ic('x')}</button></div><div class="shb">${nb(html)}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
-dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+dlg.addEventListener('click', e => { if (e.target === dlg) { dlg.close(); fx('back'); } });
 const tipHtml = u => `<div class="tip">${u.tip}</div>`;
 
 function settings(first) {
-  const s = S.set, seg = (k, os) => `<div class="seg">${os.map(([v, t]) => `<button class="chip" data-a="opt" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${s[k] === v}">${t}</button>`).join('')}</div>`;
+  const s = S.set, seg = (k, os) => `<div class="seg">${os.map(([v, t]) => `<button class="chip" data-a="opt" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${(k === 'fx' ? fxOn() : s[k]) === v}">${t}</button>`).join('')}</div>`;
   sheet(first ? 'Avant de commencer' : 'Réglages', `
     <div class="set"><b>En parlant de toi, tu accordes au…</b>${seg('g', [['m', 'masculin'], ['f', 'féminin']])}<span class="mut">Le bulgare change beaucoup de mots : ${esc(acc("гла'ден"))} / ${esc(acc("гла'дна"))} (« affamé / affamée »).</span></div>
     <div class="set"><b>Objectif par jour</b>${seg('goal', [[20, '5 min'], [40, '10 min'], [80, '20 min']])}</div>
@@ -401,6 +434,7 @@ function settings(first) {
     <div class="set"><b>Ton niveau${s.lv >= 0 && LV[s.lv] ? ` : ${LV[s.lv].t.toLowerCase()}` : ''}</b><button class="btn l" data-a="levels">Changer de niveau ou passer le test</button></div>
     <div class="set"><b>Prononciation écrite à la française</b>${seg('tr', [[true, 'affichée'], [false, 'masquée']])}<span class="mut">Masque-la dès que tu lis bien le cyrillique, tu progresseras plus vite.</span></div>
     <div class="set"><b>Vitesse de la voix</b>${seg('slow', [[.7, 'lente'], [.9, 'posée'], [1.05, 'réelle']])}<button class="btn l" data-a="say" data-s="До'бър ден! Мо'же ли едно' кафе'?">${ic('snd')}Tester la voix</button></div>
+    <div class="set"><b>Effets sonores</b>${seg('fx', [[true, 'activés'], [false, 'coupés']])}</div>
     ${WEB ? `<div class="set"><b>Sans réseau</b>${offline.n >= packs().length ? '<span class="mut">Tous les sons sont sur cet appareil. L’appli marche en avion, en montagne, partout.</span>' : `<button class="btn l" data-a="getall">Télécharger tous les sons (9 Mo)</button><span class="mut">À faire avant de partir : l’appli parlera même sans connexion.</span>`}</div>
     ${ME.app ? '' : '<div class="set"><b>Sur ton écran d’accueil</b><button class="btn l" data-a="install">Installer l’appli</button></div>'}
     <div class="set"><b>Apprendre à deux</b><button class="btn l" data-a="share">Envoyer l’appli à quelqu’un</button><span class="mut">Chacun garde sa propre progression.</span></div>
@@ -528,7 +562,7 @@ function testRow(q) {
 }
 function testEnd() {
   const s = ses, un = s.un, lv = levelOf(un), ok = s.R.filter(Boolean).length, start = UNITS.find(u => !un[u.id]), last = UNITS.findLastIndex(u => un[u.id]), gaps = UNITS.filter((u, i) => un[u.id] === 0 && i < last), wrong = s.q.filter((_, i) => s.R[i] === false);
-  LS.set('haide.ses', { ...s, at: Date.now() });
+  LS.set('haide.ses', { ...s, at: Date.now() }); fx('done');
   $('#over').innerHTML = nb(`<div class="end">${motif(lv * 2 + 1, Math.max(1, Math.ceil((last + 1) / UNITS.length * 4)))}<h1>${start ? LV[lv].y : 'Tu sais déjà tout ça'}</h1>
     <p style="text-align:center">${plur(ok, 'bonne réponse', 'bonnes réponses')} sur ${s.R.length}. ${!start ? 'Le parcours n’a plus grand-chose à t’apprendre. Passe aux thèmes, aux expressions et aux révisions.' : gaps.length ? `Il te reste ${gaps.length > 1 ? 'des trous' : 'un trou'} : ${gaps.map(u => `« ${esc(u.t)} »`).join(', ')}. On commence par là.` : `Ton parcours commence à « ${esc(start.t)} ».`}</p>
     ${start ? `<button class="btn" data-a="placed" data-go="1">Commencer « ${esc(start.t)} »</button><button class="btn l" data-a="placed">Garder ce niveau et voir l’appli</button>` : '<button class="btn" data-a="placed">Garder ce niveau</button>'}
@@ -595,7 +629,7 @@ const linked = t => { const n = ' ' + norm(gx(t, 'm')) + ' '; return VOC.filter(
 
 function answer(ok, sol, tr, why, ks, close) {
   if (ses.kind === 'test') return testAns(ok);
-  const q = ses.q[ses.i]; cur.done = true;
+  const q = ses.q[ses.i]; cur.done = true; fx(ok ? 'good' : 'bad');
   ks.forEach(k => grade(k, ok));
   if (!q.re) { ok ? ses.ok++ : ses.ko++; log(ok ? 1 : 0, ok ? 1 : 0, ok ? 0 : 1, 0); }
   if (!ok && q.k !== 'turn' && q.k !== 'num') { const r = { ...q, re: 1 }; if (r.o && r.a != null) { r.o = shuf(r.o); r.a = r.o.indexOf(q.o[q.a]); } else if (r.o) r.o = shuf(r.o); if (r.bank) r.bank = shuf(r.bank); ses.q.push(r); }
@@ -603,7 +637,7 @@ function answer(ok, sol, tr, why, ks, close) {
   const f = $('#ft'); f.className = ok ? 'ok' : 'ko';
   f.innerHTML = nb(`<div class="fb"><h3>${ok ? (close ? 'Presque parfait' : ['Точно! Exact', 'Браво! Bravo', 'Супер!', 'Да! C’est ça'][rnd(4)]) : 'Pas tout à fait'}</h3>${sol ? `<div class="sol">${sndB(sol)}<div>${bgSpan(sol)}${phLine(sol)}<span class="fr">${esc(gx(tr || '', S.set.g))}</span></div></div>` : ''}${close ? `<p>${esc(close)}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}${ok || !ks.length ? '' : '<p>Ajouté à tes révisions pour demain.</p>'}</div><button class="btn ${ok ? 'g' : 'o'}" id="nx" data-a="next">Continuer</button>`);
   $('#nx').focus({ preventScroll: true });
-  if (sol && hear() && !['bgfr', 'ear', 'num', 'read'].includes(q.k)) say(sol);
+  if (sol && hear() && !['bgfr', 'ear', 'num', 'read'].includes(q.k)) { hush(); const me = turn; setTimeout(() => { if (me === turn && cur.done && ses?.q?.[ses.i] === q) say(sol); }, fxOn() ? 480 : 0); } // la voix attend la fin du son
 }
 function check() {
   const q = ses.q[ses.i], it = I[q.id]; if (cur.done) return;
@@ -629,7 +663,7 @@ function finish() {
   if (ses.kind === 'test') return testEnd();
   const s = ses, l = s.kind === 'lesson' && LES[s.id], tot = s.ok + s.ko, pc = tot ? Math.round(s.ok / tot * 100) : 100, was = streak();
   log(10, 0, 0, 1); if (l) { const o = S.l[l.id] || [0, 0, 0]; S.l[l.id] = [o[0] + 1, Math.max(o[1], pc), Date.now()]; }
-  save(); LS.set('haide.ses', null); const ui = l ? UNITS.indexOf(l.u) : rnd(15), dn = l ? l.u.ls.filter(done).length : 0, all = l && dn === l.u.ls.length, n = nextL(), sk = streak();
+  save(); LS.set('haide.ses', null); const ui = l ? UNITS.indexOf(l.u) : rnd(15), dn = l ? l.u.ls.filter(done).length : 0, all = l && dn === l.u.ls.length, n = nextL(), sk = streak(); fx(all ? 'unit' : 'done');
   $('#over').innerHTML = `<div class="end">${motif(ui, l ? Math.floor(dn / l.u.ls.length * 4) : 4)}<h1>${all ? 'Unité brodée' : pc === 100 ? 'Sans faute' : 'C’est fait'}</h1>
     <p style="text-align:center">${all ? `Tu sais maintenant ${esc(l.u.can)}.` : sk > was ? `${plur(sk, 'jour')} de suite. À demain ?` : 'Chaque passage ancre un peu plus les mots.'}</p>
     <div class="nums"><div><b>+${s.ok + 10}</b>points</div><div><b>${pc}%</b>de justes</div><div><b>${s.miss.length}</b>à revoir demain</div></div>
@@ -683,15 +717,15 @@ levels: d => levels(!!d.first), test: () => starters.test(), level: d => { const
   tr: (d, b) => { b.textContent = d.f; }, mic: (d, b) => mic(b),
   self(d) { const it = I[ses.q[ses.i].id]; answer(d.v === '1', it.b, it.f, it.n, [it.k]); },
   pair(d, b) {
-    if (cur.pk?.b === b) { b.classList.remove('sel'); cur.pk = null; return; }
+    if (cur.pk?.b === b) { fx('back'); b.classList.remove('sel'); cur.pk = null; return; }
     if (d.s === 'b' && hear()) say(I[d.k].b);
-    if (!cur.pk || cur.pk.s === d.s) { cur.pk?.b.classList.remove('sel'); cur.pk = { ...d, b }; b.classList.add('sel'); return; }
+    if (!cur.pk || cur.pk.s === d.s) { fx('pick'); cur.pk?.b.classList.remove('sel'); cur.pk = { ...d, b }; b.classList.add('sel'); return; }
     const p = cur.pk; cur.pk = null; p.b.classList.remove('sel');
-    if (p.k === d.k) { [b, p.b].forEach(x => { x.classList.add('ok', 'gone'); x.disabled = true; }); if (!$$('.opts .op:not(.gone)').length) { const q = ses.q[ses.i]; q.ks.forEach(k => { if (!(cur.w ||= new Set).has(k)) grade(k, true); }); answer(cur.bad < 2, '', '', cur.bad ? 'Les paires ratées repartent dans tes révisions.' : '', []); } }
-    else { const k = p.s === 'b' ? p.k : d.k; cur.bad++; (cur.w ||= new Set).add(k); grade(k, false);[b, p.b].forEach(x => { x.classList.add('shk'); setTimeout(() => x.classList.remove('shk'), 320); }); }
+    if (p.k === d.k) { [b, p.b].forEach(x => { x.classList.add('ok', 'gone'); x.disabled = true; }); fx('step', $$('.opts .op.gone').length / 2 - 1); if (!$$('.opts .op:not(.gone)').length) { const q = ses.q[ses.i]; q.ks.forEach(k => { if (!(cur.w ||= new Set).has(k)) grade(k, true); }); answer(cur.bad < 2, '', '', cur.bad ? 'Les paires ratées repartent dans tes révisions.' : '', []); } }
+    else { const k = p.s === 'b' ? p.k : d.k; cur.bad++; fx('miss'); (cur.w ||= new Set).add(k); grade(k, false);[b, p.b].forEach(x => { x.classList.add('shk'); setTimeout(() => x.classList.remove('shk'), 320); }); }
   }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; A[b.dataset.a]?.(b.dataset, b); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const { a } = b.dataset; A[a]?.(b.dataset, b); cue(a, b.dataset); });
 document.addEventListener('input', e => {
   if (e.target.id === 'typ') enable(e.target.value.trim());
   if (e.target.id === 'wq') { PAGES.wq = e.target.value; const q = norm(e.target.value), f = PAGES.wf || 'vus'; $('#wl').innerHTML = wl(VOC.filter(i => q ? norm(i.b).includes(q) || norm(i.f).includes(q) || plain(latin(i.b)).includes(plain(q)) : f === 'vus' ? S.w[i.k] : f === 'acquis' ? lvl(i.k) === 2 : f === 'neufs' ? !S.w[i.k] : true)); }
