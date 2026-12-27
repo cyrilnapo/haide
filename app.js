@@ -213,33 +213,69 @@ function sayDevice(text, slow, btn) {
 const warm = ks => { const P = new Set(); for (const k of ks) { const c = I[k] && CLIP.get(clipKey(gx(I[k].let ? I[k].ex : I[k].b, S.set.g))); if (c) P.add(c[0]); } [...P].slice(0, 5).forEach(p => bank(p).catch(() => { })); };
 
 /* ============ effets sonores ============ */
-/* Chaque effet est une suite de notes [fréquence, départ, durée, volume], jouées par une lame de marimba fabriquée ici, sans fichier.
+/* Fabriqués ici, sans fichier, à partir de trois briques graves et rondes, jamais au-dessus de 800 Hz :
+   b = bulle, une goutte dont la hauteur glisse de f à g (le toucher) ; n = note, une lame sourde (les réponses) ; s = souffle (le passage à la suite).
+   Chaque son : [volume, écho, ...[brique, départ, f, g, durée, force]].
    La fin d'étape suit le rythme bulgare de la ratchenitsa : deux temps courts et un long (2 + 2 + 3). */
 const CUES = {
-  tap: [[587, 0, .09, .1]], back: [[440, 0, .09, .1]], pick: [[740, 0, .1, .1]], key: [[880, 0, .05, .05]],
-  good: [[784, 0, .28, .17], [1175, .09, .42, .17]], bad: [[440, 0, .24, .16], [349, .13, .4, .18]], miss: [[370, 0, .22, .16]],
-  done: [[587, 0, .3, .16], [740, .15, .3, .16], [880, .3, .3, .16], [1175, .53, .8, .17], [740, .53, .8, .08]],
-  unit: [[587, 0, .3, .16], [740, .15, .3, .16], [880, .3, .3, .16], [740, .53, .3, .16], [880, .68, .3, .16], [1175, .83, .3, .16], [1480, 1.06, 1.1, .16], [1175, 1.06, 1.1, .1], [880, 1.06, 1.1, .08]]
+  tap: [.34, 0, ['b', 0, 440, 215, .08, 1]],
+  pick: [.36, 0, ['b', 0, 290, 450, .1, 1]],
+  back: [.32, 0, ['b', 0, 390, 180, .11, 1]],
+  key: [.2, 0, ['b', 0, 360, 260, .04, 1]],
+  next: [.36, 0, ['s', 0, 320, 1000, .17, .5], ['b', .075, 270, 430, .12, 1]],
+  good: [.31, .5, ['n', 0, 392, 0, .3, .8], ['n', .095, 523, 0, .62, 1], ['n', .095, 659, 0, .5, .32], ['n', .095, 262, 0, .5, .4]],
+  bad: [.46, .15, ['n', 0, 294, 0, .22, .9], ['n', .13, 220, 0, .4, 1]],
+  miss: [.4, .1, ['n', 0, 247, 0, .26, 1]],
+  done: [.31, .7, ['n', 0, 330, 0, .35, .8], ['n', .14, 392, 0, .35, .85], ['n', .28, 440, 0, .35, .9], ['n', .49, 523, 0, 1, 1], ['n', .49, 330, 0, .9, .5], ['n', .49, 262, 0, .9, .5]],
+  unit: [.3, .8, ['n', 0, 330, 0, .35, .8], ['n', .14, 392, 0, .35, .8], ['n', .28, 440, 0, .35, .85], ['n', .49, 392, 0, .35, .85], ['n', .63, 440, 0, .35, .9], ['n', .77, 523, 0, .35, .9], ['n', .98, 659, 0, 1.3, .8], ['n', .98, 523, 0, 1.3, .9], ['n', .98, 392, 0, 1.2, .5], ['n', .98, 262, 0, 1.2, .6]]
 };
-const SCALE = [587, 659, 740, 880, 988, 1175, 1319, 1480];                   // les mots qu'on pose montent la gamme
-function ring(ctx, out, notes) {
-  for (const [f, at, d, v] of notes) for (const [m, g, k] of [[1, 1, 1], [2, .1, .6], [3.93, .2, .3]]) {
-    const t = ctx.currentTime + at + .005, o = ctx.createOscillator(), a = ctx.createGain();
-    o.frequency.value = f * m; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v * g, t + .004); a.gain.exponentialRampToValueAtTime(.0001, t + d * k + .01);
-    o.connect(a); a.connect(out); o.start(t); o.stop(t + d * k + .03);
+const SCALE = [262, 294, 330, 392, 440, 523, 587, 659];                      // les mots qu'on pose montent la gamme
+const stepCue = n => { const f = SCALE[Math.min(n, SCALE.length - 1)]; return [.42 * (262 / f) ** .75, 0, ['b', 0, f * .78, f, .13, 1], ['n', .012, f, 0, .2, .35]]; };
+const HZ = 22050;
+function cook([vol, room, ...parts]) {
+  const R = HZ, end = Math.max(...parts.map(p => p[1] + p[4])) + (room ? .2 : .02), N = Math.ceil(end * R), x = new Float32Array(N), y = new Float32Array(N), P = 2 * Math.PI / R;
+  let seed = 7; const noise = () => (seed = seed * 16807 % 2147483647) / 1073741823 - 1;
+  for (const [k, at, f, g, d, v] of parts) {
+    let a = 0, lo = 0, bd = 0; const o = Math.round(at * R), M = Math.min(N - o, Math.ceil(d * R));
+    for (let i = 0; i < M; i++) {
+      const t = i / R, fin = Math.min(1, (M - i) / 110); let w;
+      if (k === 'b') { a += P * (g + (f - g) * Math.exp(-t / (d * .28))); w = (1 - Math.exp(-t / .0015)) * Math.exp(-t / (d * .3)) * (Math.sin(a) + .32 * Math.sin(2 * a) * Math.exp(-t / (d * .2))) + .1 * noise() * Math.exp(-t / .002); }
+      else if (k === 'n') { a += P * f * (1 + .03 * Math.exp(-t / .012)); w = (1 - Math.exp(-t / .004)) * (.75 * Math.exp(-t / (d * .22)) + .25 * Math.exp(-t / (d * .6))) * (Math.sin(a) + .4 * Math.sin(2 * a) * Math.exp(-t / (d * .22)) + .14 * Math.sin(3 * a) * Math.exp(-t / (d * .1)) + .25 * Math.sin(a / 2) * Math.exp(-t / (d * .25))); }
+      else { const c = P * (f + (g - f) * t / d); lo += c * bd; bd += c * (noise() - lo - 1.1 * bd); w = bd * Math.sin(Math.PI * t / d) ** 2; }
+      x[o + i] += w * v * fin;
+    }
   }
+  let p = 0, q = 0, top = 0; const c = 1 - Math.exp(-P * 2400), E = [[.031, .3], [.053, .22], [.079, .16], [.113, .1], [.151, .06]].map(([t, g]) => [Math.round(t * R), g * room]);
+  for (let i = 0; i < N; i++) {
+    let w = x[i]; if (room) for (const [n, g] of E) if (i >= n) w += x[i - n] * g;
+    p += c * (w - p); q += c * (p - q); y[i] = Math.tanh(q * .9); top = Math.max(top, Math.abs(y[i]));    // adouci en haut, un peu épaissi
+  }
+  for (let i = 0; i < N; i++) y[i] *= vol / top * Math.min(1, (N - i) / 200);
+  return y;
 }
-let AC = null; const fxOn = () => S.set.fx !== false;
+let AC = null; const BUF = {}, fxOn = () => S.set.fx !== false, pcm = (k, n) => BUF[k + (n ?? '')] ??= cook(k === 'step' ? stepCue(n) : CUES[k]);
+Object.keys(CUES).forEach((k, i) => setTimeout(() => fxOn() && pcm(k), 900 + i * 70));        // prêts avant le premier toucher, sans gêner l'affichage
 function fx(name, n) {
   if (!fxOn()) return;
-  try { AC ??= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); ring(AC, AC.destination, name === 'step' ? [[SCALE[Math.min(n, SCALE.length - 1)], 0, .16, .12]] : CUES[name]); } catch { }
+  try {
+    AC ??= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume();
+    const d = pcm(name, name === 'step' ? Math.min(n, SCALE.length - 1) : undefined), b = AC.createBuffer(1, d.length, HZ), o = AC.createBufferSource();
+    b.getChannelData(0).set(d); o.buffer = b; o.connect(AC.destination); o.start();
+  } catch { }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && AC?.state === 'running') AC.suspend(); });
+/* la voix laisse d'abord passer l'effet, et se tait si on est déjà ailleurs */
+function later(text, ms, btn) {
+  hush(); const me = turn, c = cur, was = c?.done;
+  if (!fxOn()) return say(text, 0, btn);
+  setTimeout(() => { if (me === turn && c === cur && c?.done === was) say(text, 0, btn); }, ms);
+}
 /* le son de chaque bouton ; la voix, le micro et les corrections ont déjà le leur */
-function cue(a, d) {
+function cue(a, d, before) {
   const q = ses?.q?.[ses.i];
   if (['say', 'mic', 'self', 'pair'].includes(a) || ses?.over && ['next', 'check', 'dunno', 'teststop'].includes(a)) return;   // la mélodie de fin joue seule
-  if (a === 'check') return ses?.kind === 'test' || q?.k === 'say' ? fx('tap') : undefined;
+  if (q && q !== before) return fx('next');                                  // une nouvelle question vient d'arriver
+  if (a === 'check') return q?.k === 'say' ? fx('tap') : undefined;
   if (a === 'opt' && d.k === 'fx') return fx('good');
   if (a === 'tile') return fx('step', cur.line.length - 1);
   fx({ pick: 'pick', key: 'key', untile: 'back', shut: 'back', quit: 'back', leave: 'back' }[a] || 'tap');
@@ -618,7 +654,7 @@ function draw() {
   const x = Q[q.k](q), pc = T ? UNITS.findIndex(u => u.id === q.u) / UNITS.length * 100 : ses.i / ses.q.length * 100; cur.x = x; o.hidden = false; $('#view').inert = $('#nav').inert = true;
   o.innerHTML = `<div class="ses"><header><button data-a="quit" aria-label="Quitter">${ic('x')}</button><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pc)}"><i style="width:${pc}%"></i></div>${T ? `<span class="qn">Question ${ses.i + 1}</span>` : `<button data-a="swords">${ic('list')}Mots</button>`}</header><section class="qz"><h2>${nb(esc(x.t))}</h2>${nb(x.b)}</section><footer id="ft">${foot()}</footer></div>`;
   o.scrollTop = 0; if (q.k === 'turn') $('.opts', o).scrollIntoView({ block: 'end' });
-  const au = $('.big .snd,.earb .snd', o); if (x.auto && au && hear()) say(au.dataset.s, 0, au); else if (x.say && hear()) say(x.say);
+  const au = $('.big .snd,.earb .snd', o); if (x.auto && au && hear()) later(au.dataset.s, 240, au); else if (x.say && hear()) later(x.say, 240);
   if (q.k === 'type' && !matchMedia('(pointer:coarse)').matches) $('#typ').focus();
 }
 const foot = () => { const x = cur.x; return ses.kind === 'test' ? '<button class="btn" id="chk" data-a="check" disabled>Valider</button><button class="txt" data-a="dunno">Je ne sais pas</button>' : x.info ? `<button class="btn" data-a="next">${x.info}</button>` : x.none ? '' : `<button class="btn" id="chk" data-a="check" ${x.cta ? '' : 'disabled'}>${x.cta || 'Vérifier'}</button>`; };
@@ -637,7 +673,7 @@ function answer(ok, sol, tr, why, ks, close) {
   const f = $('#ft'); f.className = ok ? 'ok' : 'ko';
   f.innerHTML = nb(`<div class="fb"><h3>${ok ? (close ? 'Presque parfait' : ['Точно! Exact', 'Браво! Bravo', 'Супер!', 'Да! C’est ça'][rnd(4)]) : 'Pas tout à fait'}</h3>${sol ? `<div class="sol">${sndB(sol)}<div>${bgSpan(sol)}${phLine(sol)}<span class="fr">${esc(gx(tr || '', S.set.g))}</span></div></div>` : ''}${close ? `<p>${esc(close)}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}${ok || !ks.length ? '' : '<p>Ajouté à tes révisions pour demain.</p>'}</div><button class="btn ${ok ? 'g' : 'o'}" id="nx" data-a="next">Continuer</button>`);
   $('#nx').focus({ preventScroll: true });
-  if (sol && hear() && !['bgfr', 'ear', 'num', 'read'].includes(q.k)) { hush(); const me = turn; setTimeout(() => { if (me === turn && cur.done && ses?.q?.[ses.i] === q) say(sol); }, fxOn() ? 480 : 0); } // la voix attend la fin du son
+  if (sol && hear() && !['bgfr', 'ear', 'num', 'read'].includes(q.k)) later(sol, 480);
 }
 function check() {
   const q = ses.q[ses.i], it = I[q.id]; if (cur.done) return;
@@ -711,21 +747,21 @@ levels: d => levels(!!d.first), test: () => starters.test(), level: d => { const
     if (ses.i === 0 || ses.over) return leave(); sheet('Tu t’arrêtes là ?', '<p>Les mots déjà travaillés sont enregistrés, erreurs comprises. L’étape, elle, sera à refaire.</p><button class="btn" data-a="shut">Je continue</button><button class="btn l" data-a="leave">Quitter</button>'); },
   leave: () => { if (dlg.open) dlg.close(); leave(); },
   next: () => { ses.i++; draw(); }, check,
-  pick(d, b) { if (cur.done) return; cur.sel = +d.i; $$('.opts .op').forEach(x => x.classList.toggle('sel', x === b)); const s = $('.bg', b), q = ses.q[ses.i]; if (s && q.k !== 'letb' && q.k !== 'hand' && hear()) say(s.textContent); enable(true); },
+  pick(d, b) { if (cur.done) return; cur.sel = +d.i; $$('.opts .op').forEach(x => x.classList.toggle('sel', x === b)); const s = $('.bg', b), q = ses.q[ses.i]; if (s && q.k !== 'letb' && q.k !== 'hand' && hear()) later(s.textContent, 90); enable(true); },
   tile(d) { if (!cur.line.includes(+d.i)) { cur.line.push(+d.i); redrawLine(); } }, untile(d) { cur.line.splice(+d.p, 1); redrawLine(); },
   key(d) { const e = $('#typ'), s = e.selectionStart ?? e.value.length, t = e.selectionEnd ?? s; if (d.c === '<') { const f = s === t ? Math.max(0, s - 1) : s; e.value = e.value.slice(0, f) + e.value.slice(t); e.setSelectionRange(f, f); } else { e.value = e.value.slice(0, s) + d.c + e.value.slice(t); e.setSelectionRange(s + 1, s + 1); } enable(e.value.trim()); },
   tr: (d, b) => { b.textContent = d.f; }, mic: (d, b) => mic(b),
   self(d) { const it = I[ses.q[ses.i].id]; answer(d.v === '1', it.b, it.f, it.n, [it.k]); },
   pair(d, b) {
     if (cur.pk?.b === b) { fx('back'); b.classList.remove('sel'); cur.pk = null; return; }
-    if (d.s === 'b' && hear()) say(I[d.k].b);
+    if (d.s === 'b' && hear()) later(I[d.k].b, 90);
     if (!cur.pk || cur.pk.s === d.s) { fx('pick'); cur.pk?.b.classList.remove('sel'); cur.pk = { ...d, b }; b.classList.add('sel'); return; }
     const p = cur.pk; cur.pk = null; p.b.classList.remove('sel');
-    if (p.k === d.k) { [b, p.b].forEach(x => { x.classList.add('ok', 'gone'); x.disabled = true; }); fx('step', $$('.opts .op.gone').length / 2 - 1); if (!$$('.opts .op:not(.gone)').length) { const q = ses.q[ses.i]; q.ks.forEach(k => { if (!(cur.w ||= new Set).has(k)) grade(k, true); }); answer(cur.bad < 2, '', '', cur.bad ? 'Les paires ratées repartent dans tes révisions.' : '', []); } }
+    if (p.k === d.k) { [b, p.b].forEach(x => { x.classList.add('ok', 'gone'); x.disabled = true; }); if ($$('.opts .op:not(.gone)').length) fx('step', $$('.opts .op.gone').length / 2 - 1); else { const q = ses.q[ses.i]; q.ks.forEach(k => { if (!(cur.w ||= new Set).has(k)) grade(k, true); }); answer(cur.bad < 2, '', '', cur.bad ? 'Les paires ratées repartent dans tes révisions.' : '', []); } }
     else { const k = p.s === 'b' ? p.k : d.k; cur.bad++; fx('miss'); (cur.w ||= new Set).add(k); grade(k, false);[b, p.b].forEach(x => { x.classList.add('shk'); setTimeout(() => x.classList.remove('shk'), 320); }); }
   }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const { a } = b.dataset; A[a]?.(b.dataset, b); cue(a, b.dataset); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const { a } = b.dataset, q = ses?.q?.[ses.i]; A[a]?.(b.dataset, b); cue(a, b.dataset, q); });
 document.addEventListener('input', e => {
   if (e.target.id === 'typ') enable(e.target.value.trim());
   if (e.target.id === 'wq') { PAGES.wq = e.target.value; const q = norm(e.target.value), f = PAGES.wf || 'vus'; $('#wl').innerHTML = wl(VOC.filter(i => q ? norm(i.b).includes(q) || norm(i.f).includes(q) || plain(latin(i.b)).includes(plain(q)) : f === 'vus' ? S.w[i.k] : f === 'acquis' ? lvl(i.k) === 2 : f === 'neufs' ? !S.w[i.k] : true)); }
