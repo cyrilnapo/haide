@@ -96,7 +96,7 @@ body{-webkit-locale:"ru";font-language-override:"RUS"}
 .th{background:var(--rose);border-radius:18px;padding:14px;display:grid;gap:2px;align-content:start;min-height:148px;position:relative;overflow:hidden}
 .th .mo{position:absolute;right:-26px;bottom:-34px;width:92px;height:92px;color:var(--redt);--m2:var(--soft);opacity:.9}
 .th b{font:900 25px/1.02 var(--h)}
-.th small{font-size:15px;color:var(--soft)}
+.th small{font-size:15px;color:var(--soft);position:relative;justify-self:start;background:var(--rose);border-radius:6px}
 .modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
 .modes .btn{font-size:17px;padding-inline:8px}
 .modes .btn:first-child,.modes .full{grid-column:1/-1}
