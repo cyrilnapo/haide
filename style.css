@@ -82,6 +82,18 @@ body{-webkit-locale:"ru";font-language-override:"RUS"}
 .node:nth-of-type(odd){flex-direction:row-reverse;text-align:right}
 .node .o{width:76px;height:72px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--card);border:4px solid var(--line);box-shadow:0 5px 0 var(--line);color:var(--soft);font:900 30px/1 var(--h);margin-inline:calc(16% - 0px)}
 .node.done .o{background:var(--red);border-color:var(--red);box-shadow:0 5px 0 var(--redk);color:#fff}
+/* fait pour de vrai : rouge plein, cousu d'un fil blanc ; validé par le niveau : rose, sans couture */
+.node.done .o{position:relative}
+.node.done .o::after{content:"";position:absolute;inset:2px;border:2.5px dashed #ffffffc4;border-radius:50%}
+.node.done .ic{width:36px;height:36px;stroke-width:3.4}
+.node.done small{color:var(--redt);font-weight:600}
+.node.lvl .o{background:var(--rose);color:var(--redt)}
+.node.cousu .o{animation:pop .55s .25s cubic-bezier(.3,1.6,.5,1) backwards}
+.node.cousu .o::after{animation:couture .9s .45s ease-out backwards}
+.node.cousu .ic path{stroke-dasharray:24;animation:trace .45s .6s ease-out backwards}
+@keyframes pop{from{transform:scale(.55)}}
+@keyframes couture{from{transform:rotate(-200deg);opacity:0}}
+@keyframes trace{from{stroke-dashoffset:24}}
 .node.now .o{border-color:var(--red);color:var(--redt);box-shadow:0 5px 0 var(--redk),0 0 0 8px color-mix(in srgb,var(--red) 18%,transparent)}
 .node b{display:block;font-size:18px;line-height:1.15}
 .node small{font-size:15px;color:var(--soft)}
@@ -132,7 +144,8 @@ body{-webkit-locale:"ru";font-language-override:"RUS"}
 .xp .txt{justify-self:start}
 
 /* progrès */
-.cloth{display:grid;grid-template-columns:repeat(5,1fr);background:light-dark(#fff,#fbe9ec);border:2px solid var(--line);border-radius:14px;padding:10px;gap:6px;color:#b80f2e;--m2:#2b0c14;--m0:#f1dfe1}
+.cloth{display:grid;grid-template-columns:repeat(5,1fr);background:light-dark(#fff,#fbe9ec);border:2px solid var(--line);border-radius:14px;padding:10px;gap:6px;color:#b80f2e;--m2:#2b0c14;--m0:#f1dfe1;--m3:#eb98a5}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px;font-size:15px}.leg span{display:flex;align-items:center;gap:6px}.leg i{width:14px;height:14px;border-radius:50%;background:#b80f2e}.leg .lvl i{background:#eb98a5}
 .cloth svg{width:100%;height:auto}
 .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
 .nums div{line-height:1.2;font-size:15px;color:var(--soft)}
@@ -141,7 +154,7 @@ body{-webkit-locale:"ru";font-language-override:"RUS"}
 .cal i{aspect-ratio:1;border-radius:8px;background:var(--rose);display:grid;place-items:center;font-style:normal;font-size:14px;color:var(--soft)}
 .cal .a1{background:light-dark(#f3a9b3,#7a2636);color:var(--ink)}.cal .a2{background:var(--red);color:#fff}.cal .t{outline:3px solid var(--ink);outline-offset:-3px}
 .cal .f{background:none}
-.can{list-style:none;padding:0;margin:0}.can li{display:flex;gap:10px;padding:7px 0;align-items:flex-start}.can .ic{color:var(--ok);margin-top:1px}.can .no,.can .no .ic{color:var(--soft)}
+.can{list-style:none;padding:0;margin:0}.can li{display:flex;gap:10px;padding:7px 0;align-items:flex-start}.can .ic{color:var(--ok);margin-top:1px}.can .no,.can .no .ic{color:var(--soft)}.can .me .ic{background:var(--red);color:#fff;border-radius:50%;padding:4px;stroke-width:3.4}.can .lvl .ic{color:var(--redt)}.can small{display:block;font-size:15px;color:var(--soft)}
 .field{width:100%;height:52px;border:2px solid var(--line);border-radius:14px;background:var(--card);padding:0 14px;font-size:17px;margin-bottom:10px}
 
 /* session */
@@ -199,7 +212,7 @@ body{-webkit-locale:"ru";font-language-override:"RUS"}
 .fb .sol{display:flex;gap:10px;align-items:center;font-size:19px;line-height:1.25}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .end{padding:calc(20px + var(--st)) 18px 30px;max-width:var(--w);margin:0 auto;display:grid;gap:16px}
-.end .mo{width:min(62vw,280px);height:min(62vw,280px);margin:4px auto;color:var(--redt);--m2:var(--soft);--m0:var(--rose)}
+.end .mo{--m3:light-dark(#eb98a5,#8d4653);width:min(62vw,280px);height:min(62vw,280px);margin:4px auto;color:var(--redt);--m2:var(--soft);--m0:var(--rose)}
 .end h1{font-size:60px;text-align:center}
 .end .nums{grid-template-columns:repeat(3,1fr);text-align:center;margin:0}
 

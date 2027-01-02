@@ -145,7 +145,10 @@ const dayTot = d => Object.values(S.d[d] || {}).reduce((a, v) => a.map((x, i) =>
 const log = (xp, ok, ko, n) => { const o = S.d[day()] ??= {}, v = o[DEV] ??= [0, 0, 0, 0];[xp, ok, ko, n].forEach((x, i) => v[i] += x); };
 const streak = () => { let d = day(), n = 0; if (!dayTot(d)[3]) d--; while (dayTot(d)[3]) { n++; d--; } return n; };
 const skipped = u => Array.isArray(S.set.sk) && S.set.sk.includes(u.id);   // unités validées par le niveau choisi ou le test
-const done = l => !!S.l[l.id] || skipped(l.u);
+const real = l => !!S.l[l.id];                                               // étape vraiment faite, et pas seulement validée par le niveau
+const done = l => real(l) || skipped(l.u);
+const quarts = (u, f) => Math.floor(u.ls.filter(f).length / u.ls.length * 4);
+const sewn = new Set();                                                      // étapes qu'on vient de terminer, à fêter dans le parcours
 const guess = w => w[0] === 2 && !w[2] && !w[3];                             // mot supposé connu, jamais vérifié
 const nextL = () => ORDER.find(l => !done(l)) || null;
 
@@ -380,15 +383,15 @@ const MOT = [
   (a, b, d) => b === 0 && a < 8 || b === 1 && a > 4 && a < 7 ? 1 : a === b && a > 1 && a < 6 ? 2 : d === 7 && b === 3 ? 1 : a === 5 && b === 4 ? 2 : 0,
   (a, b, d) => d === 7 || a === b && a < 7 ? 1 : d === 5 && b === 1 ? 2 : a === 7 && b < 2 ? 2 : b === 0 && a < 4 ? 1 : 0
 ];
-/* q : quarts brodés (0 à 4) ; le reste s'affiche en points pâles */
-function motif(i, q = 4) {
-  const p = ['', '', ''];
+/* r : quarts brodés par l'élève (0 à 4) ; de r à q : validés par son niveau, en rose ; le reste en points pâles */
+function motif(i, q = 4, r = q) {
+  const p = ['', '', '', ''];
   for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) {
     const X = Math.abs(x), Y = Math.abs(y), v = MOT[i % MOT.length](Math.max(X, Y), Math.min(X, Y), X + Y); if (!v) continue;
     const z = y < 0 ? (x < 0 ? 0 : 1) : (x >= 0 ? 2 : 3);
-    p[z < q ? v : 0] += `M${x + 7.14} ${y + 7.14}l.72.72m0-.72l-.72.72`;
+    p[z < r ? v : z < q ? 3 : 0] += `M${x + 7.14} ${y + 7.14}l.72.72m0-.72l-.72.72`;
   }
-  return `<svg class="mo" viewBox="0 0 15 15" aria-hidden="true" fill="none" stroke-width=".4" stroke-linecap="round"><path d="${p[0]}" stroke="var(--m0,transparent)"/><path d="${p[1]}" stroke="currentColor"/><path d="${p[2]}" stroke="var(--m2,currentColor)"/></svg>`;
+  return `<svg class="mo" viewBox="0 0 15 15" aria-hidden="true" fill="none" stroke-width=".4" stroke-linecap="round"><path d="${p[0]}" stroke="var(--m0,transparent)"/><path d="${p[1]}" stroke="currentColor"/><path d="${p[2]}" stroke="var(--m2,currentColor)"/>${p[3] ? `<path d="${p[3]}" stroke="var(--m3,currentColor)"/>` : ''}</svg>`;
 }
 /* cordon de martenitsa : deux fils, rouge et blanc, torsadés le long du chemin */
 function cord(box) {
@@ -434,8 +437,8 @@ const PAGES = {
         return `<section class="unit${cur ? ' cur' : ''}" id="u-${u.id}"><header><div class="in">${motif(ui)}<span lang="bg">${esc(B(u.bg))}</span><h2>${esc(u.t)}</h2>
           <div class="lk"><button data-a="tip" data-u="${u.id}">${ic('bulb')}Le truc à savoir</button><button data-a="words" data-u="${u.id}">${ic('list')}Mots</button></div></div></header>
           <div class="in path"><svg class="cord" aria-hidden="true"></svg>${u.ls.map((l, i) => {
-          const d = done(l), p = S.l[l.id], now = n === l;
-          return `<button class="node${d ? ' done' : now ? ' now' : ''}" data-a="lesson" data-l="${l.id}"><span class="o">${d ? ic('ok') : l.dlg ? ic('expr') : i + 1}</span><span><b>${esc(l.t)}</b><small>${p?.[0] ? `Fait, ${p[1]} % de justes` : d ? 'Validé par ton niveau' : l.dlg ? 'Mise en situation' : plur(l.ks.length + l.lk.length, l.lk.length ? 'signe' : 'mot')}</small></span></button>`;
+          const d = done(l), p = S.l[l.id], now = n === l, me = real(l);
+          return `<button class="node${me ? ' done' : d ? ' lvl' : now ? ' now' : ''}${sewn.has(l.id) ? ' cousu' : ''}" data-a="lesson" data-l="${l.id}"><span class="o">${d ? ic('ok') : l.dlg ? ic('expr') : i + 1}</span><span><b>${esc(l.t)}</b><small>${p?.[0] ? `Fait, ${p[1]} % de justes` : d ? 'Validé par ton niveau' : l.dlg ? 'Mise en situation' : plur(l.ks.length + l.lk.length, l.lk.length ? 'signe' : 'mot')}</small></span></button>`;
         }).join('')}</div></section>`;
       }).join('')}`;
   },
@@ -470,10 +473,11 @@ const PAGES = {
     const T = day(), dow = (new Date().getDay() + 6) % 7, st = T - dow - 28, f = PAGES.wf || 'vus', q = norm(PAGES.wq || '');
     const L = VOC.filter(i => (q ? norm(i.b).includes(q) || norm(i.f).includes(q) || plain(latin(i.b)).includes(plain(q)) : f === 'vus' ? S.w[i.k] : f === 'acquis' ? lvl(i.k) === 2 : f === 'neufs' ? !S.w[i.k] : true));
     return `<div class="in pg"><h1>Ta broderie</h1><p class="lede">Un motif par unité. Chaque étape terminée en brode un morceau.</p>
-      <div class="cloth">${UNITS.map((u, i) => motif(i, Math.floor(u.ls.filter(done).length / u.ls.length * 4))).join('')}</div>
+      <div class="cloth">${UNITS.map((u, i) => motif(i, quarts(u, done), quarts(u, real))).join('')}</div>
+      ${UNITS.some(u => u.ls.some(l => done(l) && !real(l))) ? `<p class="leg"><span><i></i>Fait par toi : <b>${plur(ORDER.filter(real).length, 'étape')}</b></span><span class="lvl"><i></i>Validé par ton niveau : <b>${plur(ORDER.filter(l => done(l) && !real(l)).length, 'étape')}</b></span></p>` : ''}
       <div class="nums"><div><b>${streak()}</b>${streak() > 1 ? 'jours de suite' : 'jour de suite'}</div><div><b>${seen}</b>mots vus</div><div><b>${ok}</b>acquis</div><div><b>${tot[0] + tot[1] ? Math.round(tot[0] / (tot[0] + tot[1]) * 100) + '%' : '–'}</b>de justes</div></div>
       <h2>Tes cinq dernières semaines</h2><div class="cal">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span class="mut" style="text-align:center">${x}</span>`).join('')}${Array.from({ length: 35 }, (_, i) => { const d = st + i, t = dayTot(d); return `<i class="${d > T ? 'f' : t[0] >= S.set.goal ? 'a2' : t[0] ? 'a1' : ''}${d === T ? ' t' : ''}">${d > T ? '' : new Date(d * 864e5).getUTCDate()}</i>`; }).join('')}</div>
-      <h2>Ce que tu sais faire</h2><ul class="can">${UNITS.map(u => { const y = u.ls.every(done); return `<li class="${y ? '' : 'no'}">${ic(y ? 'ok' : 'dot')}<span>${esc(u.can[0].toUpperCase() + u.can.slice(1))}</span></li>`; }).join('')}</ul>
+      <h2>Ce que tu sais faire</h2><ul class="can">${UNITS.map(u => { const y = u.ls.every(done), me = u.ls.every(real); return `<li class="${me ? 'me' : y ? 'lvl' : 'no'}">${ic(y ? 'ok' : 'dot')}<span>${esc(u.can[0].toUpperCase() + u.can.slice(1))}${y && !me ? '<small>Validé par ton niveau</small>' : ''}</span></li>`; }).join('')}</ul>
       <h2>Tous les mots</h2><input class="field" id="wq" type="search" placeholder="Chercher en français ou en bulgare" value="${esc(PAGES.wq || '')}" aria-label="Chercher un mot">
       <div class="scroll">${[['vus', 'Déjà vus'], ['acquis', 'Acquis'], ['neufs', 'Pas encore vus'], ['tous', 'Tous']].map(([k, t]) => `<button class="chip" data-a="wf" data-f="${k}" aria-pressed="${k === f && !q}">${t}</button>`).join('')}</div>
       <div id="wl">${wl(L)}</div></div>`;
@@ -484,7 +488,7 @@ function themePage(t) {
   const i = THEMES.indexOf(t), dl = t.u.filter(r => UN[r]).flatMap(r => UN[r].ls.filter(l => l.dlg));
   return `<section class="hero th1"><div class="in">${motif(i + 3)}<div class="bar" style="margin-bottom:12px"><button data-a="go" data-t="themes" aria-label="Retour aux thèmes">${ic('back')}Thèmes</button></div><h1 style="font-size:54px;line-height:.95;max-width:6.5em">${esc(t.t)}</h1><p lang="bg">${esc(B(t.bg))}</p></div></section>
     <div class="in"><div class="modes"><button class="btn" data-a="theme" data-t="${t.id}" data-m="mix">S’entraîner</button>${t.drill ? `<button class="btn l full" data-a="drill">Prix à l’oreille, sans fin</button>` : ''}<button class="btn l" data-a="theme" data-t="${t.id}" data-m="ear">Écouter</button><button class="btn l" data-a="theme" data-t="${t.id}" data-m="say">Parler</button><button class="btn l" data-a="theme" data-t="${t.id}" data-m="write">Écrire</button><button class="btn l" data-a="theme" data-t="${t.id}" data-m="new">Mots nouveaux</button></div>
-    ${dl.length ? `<h2>${dl.length > 1 ? 'Conversations' : 'Conversation'}</h2><div class="modes">${dl.map(l => `<button class="btn l full" data-a="start" data-l="${l.id}">${ic(done(l) ? 'ok' : 'expr')}${esc(l.t)}</button>`).join('')}</div><h2>Les mots</h2>` : ''}
+    ${dl.length ? `<h2>${dl.length > 1 ? 'Conversations' : 'Conversation'}</h2><div class="modes">${dl.map(l => `<button class="btn l full" data-a="start" data-l="${l.id}">${ic(real(l) ? 'ok' : 'expr')}${esc(l.t)}</button>`).join('')}</div><h2>Les mots</h2>` : ''}
     ${wlist(t.ks)}</div>`;
 }
 let tab = '';
@@ -494,6 +498,7 @@ function route() {
   cordRO.disconnect(); v.innerHTML = nb(th ? themePage(th) : PAGES[id]()); const d = dueKs().length;
   $('#nav').innerHTML = TABS.map(([k, t, i]) => `<button data-a="go" data-t="${k}" ${k === id ? 'aria-current="page"' : ''}>${ic(i)}${t}${k === 'reviser' && d ? `<span class="badge">${d > 99 ? '99+' : d}</span>` : ''}</button>`).join('');
   $$('.path').forEach(p => cordRO.observe(p));
+  if (id === 'parcours' && sewn.size) { const n = $$('.node.cousu').pop(); sewn.clear(); if (n) { tab = key; n.scrollIntoView({ block: 'center' }); return; } }
   if (key !== tab && id === 'parcours' && ORDER.some(done)) { const n = $('.node.now'); if (n && n.offsetTop) { tab = key; scrollTo(0, 0); return; } }
   tab = key; scrollTo(0, y);
 }
@@ -744,9 +749,9 @@ function check() {
 function finish() {
   if (ses.kind === 'test') return testEnd();
   const s = ses, l = s.kind === 'lesson' && LES[s.id], tot = s.ok + s.ko, pc = tot ? Math.round(s.ok / tot * 100) : 100, was = streak();
-  log(10, 0, 0, 1); if (l) { const o = S.l[l.id] || [0, 0, 0]; S.l[l.id] = [o[0] + 1, Math.max(o[1], pc), Date.now()]; }
-  save(); LS.set('haide.ses', null); const ui = l ? UNITS.indexOf(l.u) : rnd(UNITS.length), dn = l ? l.u.ls.filter(done).length : 0, all = l && dn === l.u.ls.length, n = nextL(), sk = streak(); fx(all ? 'unit' : 'done');
-  $('#over').innerHTML = `<div class="end">${motif(ui, l ? Math.floor(dn / l.u.ls.length * 4) : 4)}<h1>${all ? 'Unité brodée' : pc === 100 ? 'Sans faute' : 'C’est fait'}</h1>
+  log(10, 0, 0, 1); if (l) { const o = S.l[l.id] || [0, 0, 0]; S.l[l.id] = [o[0] + 1, Math.max(o[1], pc), Date.now()]; sewn.add(l.id); }
+  save(); LS.set('haide.ses', null); const ui = l ? UNITS.indexOf(l.u) : rnd(UNITS.length), dn = l ? l.u.ls.filter(real).length : 0, all = l && dn === l.u.ls.length, n = nextL(), sk = streak(); fx(all ? 'unit' : 'done');
+  $('#over').innerHTML = `<div class="end">${l ? motif(ui, quarts(l.u, done), quarts(l.u, real)) : motif(ui)}<h1>${all ? 'Unité brodée' : pc === 100 ? 'Sans faute' : 'C’est fait'}</h1>
     <p style="text-align:center">${all ? `Tu sais maintenant ${esc(l.u.can)}.` : sk > was ? `${plur(sk, 'jour')} de suite. À demain ?` : 'Chaque passage ancre un peu plus les mots.'}</p>
     <div class="nums"><div><b>+${s.ok + 10}</b>points</div><div><b>${pc}%</b>de justes</div><div><b>${s.miss.length}</b>à revoir demain</div></div>
     ${s.miss.length ? `<h2>Reviennent demain</h2>${wlist(s.miss)}` : ''}
@@ -782,7 +787,7 @@ levels: d => levels(!!d.first), test: () => starters.test(), level: d => { const
   placed(d) { const u = ses.un, sk = UNITS.filter(x => u[x.id]).map(x => x.id); place(sk, levelOf(u), ses); log(10, 0, 0, 1); save(); leave(); const n = nextL(); if (d.go && n) starters.lesson(n.id); else go(n ? 'parcours' : 'themes'); },
   reset(d, b) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tout effacer, sûr ? Touche encore pour confirmer'; return; } const e = S.ep + 1, { sk, lv, ...s } = S.set; S = fresh(); S.ep = e; S.set = s; S.st = Date.now(); save(); dlg.close(); go('parcours'); levels(true); toast('C’est reparti de zéro.'); },
   start: d => starters.lesson(d.l),
-  lesson(d) { const l = LES[d.l], n = nextL(), sk = n && ORDER.indexOf(l) > ORDER.indexOf(n); sheet(esc(l.t), `<p>${l.dlg ? `Un vrai dialogue avec les phrases de l’unité « ${esc(l.u.t)} ». À toi de répondre.` : `${esc(l.u.t)}, étape ${l.i + 1}.`}${sk ? ' Tu sautes des étapes : c’est permis, les mots nouveaux te seront montrés.' : ''}</p><button class="btn" data-a="start" data-l="${l.id}">${S.l[l.id] ? 'Refaire, un cran plus dur' : 'Commencer'}</button><h3 style="font-size:24px">Les mots</h3>${wlist([...l.lk, ...l.ks])}`); },
+  lesson(d) { const l = LES[d.l], n = nextL(), sk = n && ORDER.indexOf(l) > ORDER.indexOf(n); sheet(esc(l.t), `<p>${l.dlg ? `Un vrai dialogue avec les phrases de l’unité « ${esc(l.u.t)} ». À toi de répondre.` : `${esc(l.u.t)}, étape ${l.i + 1}.`}${sk ? ' Tu sautes des étapes : c’est permis, les mots nouveaux te seront montrés.' : ''}${done(l) && !real(l) ? ' Ton niveau l’a déjà validée. Fais-la toi-même, et elle sera cousue en rouge.' : ''}</p><button class="btn" data-a="start" data-l="${l.id}">${S.l[l.id] ? 'Refaire, un cran plus dur' : 'Commencer'}</button><h3 style="font-size:24px">Les mots</h3>${wlist([...l.lk, ...l.ks])}`); },
   tip: d => sheet('Le truc à savoir', tipHtml(UN[d.u])),
   words: d => { const u = UN[d.u]; sheet(esc(u.t), u.ls.filter(l => !l.dlg).map(l => `<h3 style="font-size:24px">${esc(l.t)}</h3>${wlist([...l.lk, ...l.ks])}`).join('')); },
   swords() { const l = ses.kind === 'lesson' && LES[ses.id]; sheet('Les mots', l && !l.dlg ? wlist(ses.ks) + (l.u.ls.length > 1 ? `<h3 style="font-size:24px">Le reste de l’unité</h3>${wlist(l.u.ls.filter(x => x !== l && !x.dlg).flatMap(x => x.ks))}` : '') : wlist(ses.ks)); },
