@@ -227,10 +227,10 @@ dialog::backdrop{background:rgba(30,4,10,.62)}
 .seg .chip{justify-content:center;padding:0 6px}
 .set{display:grid;gap:8px}.set>b{font-size:18px}
 #toast{position:fixed;inset:auto 16px calc(86px + var(--sb));margin:auto;max-width:480px;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;text-align:center}
-#toast.on{opacity:1}
+#toast{transform:translateY(16px);transition:opacity .2s,transform .3s cubic-bezier(.3,1.5,.5,1)}#toast.on{opacity:1;transform:none}
 @media(min-width:560px){.hero .mo{right:-20px;top:20px}.hero p{max-width:17em}.hero.th1 .mo{right:-40px}}
 @media(max-width:380px){.unit h2{font-size:29px}.nums b{font-size:36px}.node .o{width:68px;height:66px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important}}
 
 .inst{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:18px 0 4px;padding:14px 16px;border:1.5px dashed var(--red,#b80f2e);border-radius:14px}
 .inst span{flex:1 1 200px;font-size:16px;line-height:1.35}
@@ -242,3 +242,37 @@ dialog::backdrop{background:rgba(30,4,10,.62)}
 .qn{font-weight:600;white-space:nowrap;padding-right:4px}
 .end h2{font-size:30px;margin-top:10px}.end .can{font-size:17px}
 .hr{display:flex;align-items:center;justify-content:space-between;gap:12px}.hr input{min-width:120px;min-height:46px;padding:0 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);font-size:18px;font-weight:600;text-align:center}
+
+/* ---------- animations ---------- */
+/* réglages et feuilles du bas : montent, et redescendent quand on les ferme (là où le navigateur sait le faire) */
+dialog{position:fixed;inset:0;z-index:40;overflow-x:hidden;transform:translateY(100%);pointer-events:none;transition:transform .26s ease-in,overlay .26s allow-discrete,display .26s allow-discrete}
+dialog[open]{transform:none;pointer-events:auto;transition-duration:.34s;transition-timing-function:cubic-bezier(.2,.85,.3,1)}
+@starting-style{dialog[open]{transform:translateY(100%)}}
+dialog::backdrop{opacity:0;transition:opacity .26s,overlay .26s allow-discrete,display .26s allow-discrete}
+dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]::backdrop{opacity:0}}
+/* une étape s'ouvre : l'écran monte ; dès qu'on la quitte, la page revient */
+#over{animation:ecran .3s cubic-bezier(.2,.8,.3,1)}
+@keyframes ecran{from{opacity:0;transform:translateY(60px)}40%{opacity:1}}
+/* ce qui glisse de côté ne doit pas élargir la page */
+#view,.ses,.end{overflow-x:clip}
+/* sous le doigt */
+.btn{transition:transform .09s,box-shadow .09s,background .18s,color .18s}
+.op{transition:background .15s,border-color .15s,box-shadow .15s,opacity .25s}
+.chip,#nav button{transition:background .18s,color .18s,border-color .18s}
+.tl{transition:opacity .15s}
+.node .o{transition:transform .12s}.node:active .o{transform:translateY(4px) scale(.97)}
+.th{transition:transform .15s}.th:active{transform:scale(.96)}
+.gear,.shh button,.snd{transition:transform .15s}.gear:active,.shh button:active,.snd:active{transform:scale(.88)}
+#nav button[aria-current=page] .ic{animation:onglet .3s cubic-bezier(.3,1.6,.5,1)}
+@keyframes onglet{from{transform:scale(.75)}}
+/* bonne ou mauvaise réponse */
+.opts:not(.two) .op.ok,.ses:has(#ft.ok) .op.ok{animation:bravo .4s cubic-bezier(.3,1.6,.5,1)}
+.op.ko{animation:shk .3s}
+@keyframes bravo{40%{transform:scale(1.04)}}
+/* fin d'une étape : le motif se pose, puis le reste suit */
+.end>*{animation:pose .4s .18s cubic-bezier(.2,.8,.3,1) backwards}
+.end>.mo{animation:motif .7s cubic-bezier(.3,1.3,.5,1) backwards}
+.end>.nums{animation:none}.end>.nums>div{animation:pose .4s .3s cubic-bezier(.3,1.5,.5,1) backwards}.end>.nums>div:nth-child(2){animation-delay:.4s}.end>.nums>div:nth-child(3){animation-delay:.5s}
+@keyframes pose{from{opacity:0;transform:translateY(16px)}}
+@keyframes motif{from{opacity:0;transform:scale(.5) rotate(-45deg)}}

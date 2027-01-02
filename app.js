@@ -26,6 +26,21 @@ const ICON = {
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 let toastT; const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 4200); };
 
+/* ============ animations ============ */
+/* L'écran change tout de suite, seul l'affichage glisse : on peut toucher pendant que ça bouge. */
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const anim = (e, from, ms = 240, delay = 0, easing = 'cubic-bezier(.2,.8,.3,1)') => { if (e && e.animate && !calm.matches) e.animate([from, {}], { duration: ms, delay, easing, fill: 'backwards' }); };
+const up = (y, o = 0) => ({ opacity: o, transform: `translateY(${y}px)` }), side = x => ({ opacity: 0, transform: `translateX(${x}px)` }), zoom = (k, o = 0) => ({ opacity: o, transform: `scale(${k})` });
+const BOUNCE = 'cubic-bezier(.3,1.5,.5,1)';
+const cascade = (l, from, step = 35, ms = 260, t0 = 0) => l.slice(0, 20).forEach((e, i) => anim(e, from, ms, t0 + Math.min(i, 9) * step));
+/* arrivée sur une page : elle vient du côté de son onglet, puis ses éléments se posent */
+function enter(x) {
+  const v = $('#view'); [...v.children].slice(0, 6).forEach(e => anim(e, x ? side(x) : up(12), 240));
+  cascade($$('.th', v), zoom(.92), 30); cascade($$('.cloth svg', v), zoom(.6), 25, 320, 80); cascade($$('.nums>div', v), up(10), 45, 260, 100);
+  $$('.rows i,.goal .track i', v).forEach((e, i) => { e.style.transformOrigin = '0 50%'; anim(e, { transform: 'scaleX(0)' }, 520, 100 + i * 40); });
+  anim($('.hero>.in>.mo', v), { opacity: 0, transform: 'rotate(-25deg) scale(.85)' }, 600);
+}
+
 /* ============ texte bulgare ============ */
 const VOW = 'аеиоуъюя';
 const gx = (s, g) => s.replace(/\{([^/}]*)\/([^}]*)\}/g, (_, m, f) => g === 'f' ? f : m);
@@ -264,10 +279,12 @@ function cook([vol, room, ...parts], [body, tau, dry, gain]) {
 }
 let AC = null; const BUF = {}, fxOn = () => S.set.fx !== false, fam = () => CLICKS[S.set.fx] ? S.set.fx : 'clavier', pcm = k => BUF[k + fam()] ??= cook(CUES[k], CLICKS[fam()]);
 Object.keys(CUES).forEach((k, i) => setTimeout(() => fxOn() && pcm(k), 900 + i * 70));        // prêts avant le premier toucher, sans gêner l'affichage
+const engine = () => AC ??= new (window.AudioContext || window.webkitAudioContext)();
+setTimeout(() => { try { if (fxOn()) engine(); } catch { } }, 700);                               // le moteur met du temps à démarrer : on le prépare avant le premier toucher
 function fx(name) {
   if (!fxOn()) return;
   try {
-    AC ??= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume();
+    engine(); if (AC.state !== 'running') AC.resume();
     const d = pcm(name), b = AC.createBuffer(1, d.length, HZ), o = AC.createBufferSource();
     b.getChannelData(0).set(d); o.buffer = b; o.connect(AC.destination); o.start();
   } catch { }
@@ -496,6 +513,7 @@ function route() {
   const h = location.hash.slice(1), v = $('#view'), th = h.startsWith('theme-') && THEMES.find(t => 'theme-' + t.id === h);
   const id = th ? 'themes' : PAGES[h] && TABS.some(t => t[0] === h) ? h : 'parcours', key = th ? h : id, y = key === tab ? scrollY : 0;
   cordRO.disconnect(); v.innerHTML = nb(th ? themePage(th) : PAGES[id]()); const d = dueKs().length;
+  if (key !== tab) { const ix = k => TABS.findIndex(t => t[0] === (k.startsWith('theme-') ? 'themes' : k)) + (k.startsWith('theme-') ? .5 : 0); enter(tab ? Math.sign(ix(key) - ix(tab)) * 26 : 0); }
   $('#nav').innerHTML = TABS.map(([k, t, i]) => `<button data-a="go" data-t="${k}" ${k === id ? 'aria-current="page"' : ''}>${ic(i)}${t}${k === 'reviser' && d ? `<span class="badge">${d > 99 ? '99+' : d}</span>` : ''}</button>`).join('');
   $$('.path').forEach(p => cordRO.observe(p));
   if (id === 'parcours' && sewn.size) { const n = $$('.node.cousu').pop(); sewn.clear(); if (n) { tab = key; n.scrollIntoView({ block: 'center' }); return; } }
@@ -507,7 +525,7 @@ addEventListener('hashchange', () => { if (!ses) route(); });
 
 /* feuille du bas */
 const dlg = $('#sheet');
-function sheet(title, html) { dlg.innerHTML = `<div class="shh"><h2>${title}</h2><button data-a="shut" aria-label="Fermer">${ic('x')}</button></div><div class="shb">${nb(html)}</div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+function sheet(title, html) { const was = dlg.open && $('.shh h2', dlg)?.textContent, y = was && dlg.scrollTop; dlg.innerHTML = `<div class="shh"><h2>${title}</h2><button data-a="shut" aria-label="Fermer">${ic('x')}</button></div><div class="shb">${nb(html)}</div>`; if (!dlg.open) dlg.showModal(); const same = was === $('.shh h2', dlg).textContent; if (was) dlg.scrollTop = same ? y : 0; if (was && !same) anim($('.shb', dlg), side(26)); }
 dlg.addEventListener('click', e => { if (e.target === dlg) { dlg.close(); fx('back'); } });
 const tipHtml = u => `<div class="tip">${u.tip}</div>`;
 
@@ -704,6 +722,12 @@ function draw() {
   LS.set('haide.ses', { ...ses, at: Date.now() }); cur = { sel: null, done: false, line: [], pk: null, bad: 0 };
   const x = Q[q.k](q), pc = T ? UNITS.findIndex(u => u.id === q.u) / UNITS.length * 100 : ses.i / ses.q.length * 100; cur.x = x; o.hidden = false; $('#view').inert = $('#nav').inert = true;
   o.innerHTML = `<div class="ses"><header><button data-a="quit" aria-label="Quitter">${ic('x')}</button><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pc)}"><i style="width:${pc}%"></i></div>${T ? `<span class="qn">Question ${ses.i + 1}</span>` : `<button data-a="swords">${ic('list')}Mots</button>`}</header><section class="qz"><h2>${nb(esc(x.t))}</h2>${nb(x.b)}</section><footer id="ft">${foot()}</footer></div>`;
+  const suite = draw.s === ses && draw.i < ses.i, bar = $('.track i', o);
+  if (bar.animate && !calm.matches && suite) bar.animate([{ width: draw.pc + '%' }, { width: pc + '%' }], { duration: 420, easing: 'ease-out' });
+  if (q.k === 'turn' && q.n > 1 && suite) { anim($$('.bub', o).pop(), { opacity: 0, transform: 'translateY(10px) scale(.9)' }, 300, 0, BOUNCE); anim($('.qz .ctx', o), up(10), 240, 160); }
+  else anim($('.qz', o), suite ? side(34) : up(18), 260, suite ? 0 : 90);
+  cascade($$('.qz .opts .op,.qz .bank .tl', o), up(12), 40, 240, q.k === 'turn' ? 200 : 70); anim($('.earb', o), zoom(.7), 320, 60, BOUNCE);
+  draw.s = ses; draw.i = ses.i; draw.pc = pc;
   o.scrollTop = 0; if (q.k === 'turn') $('.opts', o).scrollIntoView({ block: 'end' });
   const au = $('.big .snd,.earb .snd', o); if (x.auto && au && hear()) later(au.dataset.s, 170, au); else if (x.say && hear()) later(x.say, 170);
   if (q.k === 'type' && !matchMedia('(pointer:coarse)').matches) $('#typ').focus();
@@ -723,7 +747,7 @@ function answer(ok, sol, tr, why, ks, close) {
   save(); LS.set('haide.ses', { ...ses, i: ses.i + 1, at: Date.now() });
   const f = $('#ft'); f.className = ok ? 'ok' : 'ko';
   f.innerHTML = nb(`<div class="fb"><h3>${ok ? (close ? 'Presque parfait' : ['Точно! Exact', 'Браво! Bravo', 'Супер!', 'Да! C’est ça'][rnd(4)]) : 'Pas tout à fait'}</h3>${sol ? `<div class="sol">${sndB(sol)}<div>${bgSpan(sol)}${phLine(sol)}<span class="fr">${esc(gx(tr || '', S.set.g))}</span></div></div>` : ''}${close ? `<p>${esc(close)}</p>` : ''}${why ? `<p>${esc(why)}</p>` : ''}${ok || !ks.length ? '' : '<p>Ajouté à tes révisions pour demain.</p>'}</div><button class="btn ${ok ? 'g' : 'o'}" id="nx" data-a="next">Continuer</button>`);
-  $('#nx').focus({ preventScroll: true });
+  anim(f, up(44, 1), 260); anim($('.fb h3', f), zoom(.7), 340, 80, BOUNCE); $('#nx').focus({ preventScroll: true });
   if (sol && hear() && !['bgfr', 'ear', 'num', 'read'].includes(q.k)) later(sol, 480);
 }
 function check() {
@@ -736,10 +760,10 @@ function check() {
     const near = !hit && norm(v).length > 3 && lev(norm(v), norm(T(it))) === 1; $('#typ').disabled = true;
     return answer(!!hit || near, (hit || it).b, (hit || it).f, it.n, [q.id], near ? 'Une lettre à corriger : regarde bien l’orthographe.' : hit && hit !== it ? `Juste aussi. On attendait : ${B(it.b)}` : '');
   }
-  if (q.k === 'say') { cur.done = true; rec?.abort?.(); $$('.qz .earb,#heard').forEach(e => e.hidden = true); const f = $('#ft'); f.innerHTML = `<div class="fb"><div class="sol">${sndB(it.b)}<div>${bgSpan(it.b)}${phLine(it.b)}</div></div><p class="mut">Tu l’avais, à voix haute et sans aide ?</p></div><div class="duo"><button class="btn o" data-a="self" data-v="0">Pas encore</button><button class="btn g" data-a="self" data-v="1">Oui</button></div>`; if (hear()) say(it.b); return; }
+  if (q.k === 'say') { cur.done = true; rec?.abort?.(); $$('.qz .earb,#heard').forEach(e => e.hidden = true); const f = $('#ft'); f.innerHTML = `<div class="fb"><div class="sol">${sndB(it.b)}<div>${bgSpan(it.b)}${phLine(it.b)}</div></div><p class="mut">Tu l’avais, à voix haute et sans aide ?</p></div><div class="duo"><button class="btn o" data-a="self" data-v="0">Pas encore</button><button class="btn g" data-a="self" data-v="1">Oui</button></div>`; anim(f, up(44, 1), 260); if (hear()) say(it.b); return; }
   if (cur.sel == null) return;
   if (q.k === 'hand') { const e = exOf(q), o = e[2].split('|'), ok = q.o[cur.sel] === 0, g = gx(o[0], S.set.g); mark(q.o.indexOf(0)); const sol = e[0] === 'c' ? e[1].replace('_', o[0]) : cyr(o[0]) ? o[0] : ''; if (e[0] === 'c') { const b = $('.blank'); b.textContent = acc(g); } return answer(ok, sol, e[0] === 'c' ? e[3] : '', e[e.length - 1], ok ? [] : linked(sol || e[1])); }
-  if (q.k === 'turn') { const D = UN[q.u].D[q.d || 0], x = D.l[q.n], g = x[2].split('|')[0], ok = q.o[cur.sel] === 0; mark(q.o.indexOf(0)); $('#msg').innerHTML = thread(D, q.n, 1); return answer(ok, g, x[3], x[4], ok ? [] : linked(g)); }
+  if (q.k === 'turn') { const D = UN[q.u].D[q.d || 0], x = D.l[q.n], g = x[2].split('|')[0], ok = q.o[cur.sel] === 0; mark(q.o.indexOf(0)); $('#msg').innerHTML = thread(D, q.n, 1); anim($$('#msg .bub').pop(), { opacity: 0, transform: 'translateY(10px) scale(.9)' }, 300, 0, BOUNCE); return answer(ok, g, x[3], x[4], ok ? [] : linked(g)); }
   const ok = cur.sel === q.a; mark(q.a);
   if (q.k === 'num') return answer(ok, numBg(q.n) + " е'вро", q.n + ' euros', '', []);
   if (it.let) return answer(ok, it.ex, it.exf, `${it.b[0]} : « ${it.f} », ${it.n}.`, [q.id]);
@@ -759,7 +783,7 @@ function finish() {
     <button class="btn l" data-a="leave">Terminer</button></div>`;
   $('#over').scrollTop = 0; ses = { over: 1 };
 }
-const leave = () => { ses = null; hush(); rec?.abort?.(); LS.set('haide.ses', null); $('#over').hidden = true; $('#over').innerHTML = ''; $('#view').inert = $('#nav').inert = false; tab = tab || ''; route(); };
+const leave = () => { ses = null; hush(); rec?.abort?.(); LS.set('haide.ses', null); $('#over').hidden = true; $('#over').innerHTML = ''; $('#view').inert = $('#nav').inert = false; tab = tab || ''; const same = tab; route(); if (same) enter(0); };
 
 function mic(btn) {
   if (rec) { rec.stop(); return; }
@@ -781,7 +805,7 @@ const A = {
   install, backup, async share() { const d = { title: 'Haïdé', text: 'Haïdé, pour apprendre à parler bulgare', url: location.origin + location.pathname }; if (navigator.share) { try { await navigator.share(d); } catch { } } else { try { await navigator.clipboard.writeText(d.url); toast('Lien copié.'); } catch { toast(d.url); } } }, getall: () => getAll(), noinst() { LS.set('haide.noinst', 1); route(); },
   restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.txt,text/plain,application/json'; i.onchange = () => i.files[0] && restore(i.files[0]); i.click(); },
   go: d => go(d.t), say: (d, b) => say(d.s, !!d.slow, b.classList.contains('snd') ? b : null), settings: () => settings(), shut: () => dlg.close(),
-  opt(d) { setOpt({ [d.k]: JSON.parse(d.v) }); const f = !!$('[data-first]', dlg); settings(f); if (d.k !== 'g' || !f) route(); },
+  opt(d) { setOpt({ [d.k]: JSON.parse(d.v) }); const f = !!$('[data-first]', dlg); settings(f); anim($(`.chip[data-k="${d.k}"][aria-pressed=true]`, dlg), zoom(.88, 1), 260, 0, BOUNCE); if (d.k !== 'g' || !f) route(); },
 levels: d => levels(!!d.first), test: () => starters.test(), level: d => { const v = LV[+d.n], f = !!d.first; if (ses) leave(); place(UNITS.slice(0, v.n).map(u => u.id), +d.n); dlg.close(); route(); if (f) starters.lesson(nextL().id); else { go('parcours'); toast(`Niveau réglé. Prochaine étape : ${nextL().t}.`); } },
   dunno: () => testAns(false), teststop() { dlg.close(); ses.q.length = ses.i; draw(); },
   placed(d) { const u = ses.un, sk = UNITS.filter(x => u[x.id]).map(x => x.id); place(sk, levelOf(u), ses); log(10, 0, 0, 1); save(); leave(); const n = nextL(); if (d.go && n) starters.lesson(n.id); else go(n ? 'parcours' : 'themes'); },
@@ -792,7 +816,7 @@ levels: d => levels(!!d.first), test: () => starters.test(), level: d => { const
   words: d => { const u = UN[d.u]; sheet(esc(u.t), u.ls.filter(l => !l.dlg).map(l => `<h3 style="font-size:24px">${esc(l.t)}</h3>${wlist([...l.lk, ...l.ks])}`).join('')); },
   swords() { const l = ses.kind === 'lesson' && LES[ses.id]; sheet('Les mots', l && !l.dlg ? wlist(ses.ks) + (l.u.ls.length > 1 ? `<h3 style="font-size:24px">Le reste de l’unité</h3>${wlist(l.u.ls.filter(x => x !== l && !x.dlg).flatMap(x => x.ks))}` : '') : wlist(ses.ks)); },
   review: () => starters.review(dueKs().slice(0, 20)), hard: () => starters.review(hardKs().slice(0, 15)),
-  xcat: d => { PAGES.xc = d.c; route(); }, xquiz: () => starters.xquiz(), xadd: d => { S.w[d.k] = [1, day() + 1, 0, 0, Date.now()]; save(); route(); toast('Ajoutée. Elle reviendra demain dans tes révisions.'); },
+  xcat: d => { PAGES.xc = d.c; route(); cascade($$('.xp'), up(14), 45); }, xquiz: () => starters.xquiz(), xadd: d => { S.w[d.k] = [1, day() + 1, 0, 0, Date.now()]; save(); route(); toast('Ajoutée. Elle reviendra demain dans tes révisions.'); },
   theme: d => { const t = THEMES.find(x => x.id === d.t); if (d.m === 'ear' && !hear()) return settings(); if (d.m === 'new' && !t.ks.some(k => !S.w[k])) return toast('Tu as déjà vu tous les mots de ce thème.'); starters.theme(d.t, d.m); }, drill: () => starters.drill(),
   wf: d => { PAGES.wf = d.f; PAGES.wq = ''; PAGES.wn = 40; route(); }, more: () => { PAGES.wn = (PAGES.wn || 40) + 60; route(); },
   quit() { if (ses.kind === 'test') { if (!ses.i) { leave(); if (!S.set.sk && !ORDER.some(done)) levels(true); return; } return sheet('Tu arrêtes le test ?', `<button class="btn" data-a="shut">Je continue</button>${Object.keys(ses.un).length ? '<button class="btn l" data-a="teststop">Arrêter et voir mon niveau</button>' : ''}<button class="btn l" data-a="leave">Quitter sans rien changer</button>`); }
@@ -800,7 +824,7 @@ levels: d => levels(!!d.first), test: () => starters.test(), level: d => { const
   leave: () => { if (dlg.open) dlg.close(); leave(); },
   next: () => { ses.i++; draw(); }, check,
   pick(d, b) { if (cur.done) return; cur.sel = +d.i; $$('.opts .op').forEach(x => x.classList.toggle('sel', x === b)); const s = $('.bg', b), q = ses.q[ses.i]; if (s && q.k !== 'letb' && q.k !== 'hand' && hear()) later(s.textContent, 70); enable(true); },
-  tile(d) { if (!cur.line.includes(+d.i)) { cur.line.push(+d.i); redrawLine(); } }, untile(d) { cur.line.splice(+d.p, 1); redrawLine(); },
+  tile(d) { if (!cur.line.includes(+d.i)) { cur.line.push(+d.i); redrawLine(); anim($$('#line .tl').pop(), { opacity: 0, transform: 'translateY(16px) scale(.85)' }, 220, 0, BOUNCE); } }, untile(d) { cur.line.splice(+d.p, 1); redrawLine(); },
   key(d) { const e = $('#typ'), s = e.selectionStart ?? e.value.length, t = e.selectionEnd ?? s; if (d.c === '<') { const f = s === t ? Math.max(0, s - 1) : s; e.value = e.value.slice(0, f) + e.value.slice(t); e.setSelectionRange(f, f); } else { e.value = e.value.slice(0, s) + d.c + e.value.slice(t); e.setSelectionRange(s + 1, s + 1); } enable(e.value.trim()); },
   tr: (d, b) => { b.textContent = d.f; }, mic: (d, b) => mic(b),
   self(d) { const it = I[ses.q[ses.i].id]; answer(d.v === '1', it.b, it.f, it.n, [it.k]); },
